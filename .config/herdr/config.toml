@@ -12,6 +12,11 @@ default_shell = "/opt/homebrew/bin/fish"
 [ui.toast]
 delivery = "system"
 
+# ペイン分割のキーバインド
+[keys]
+split_horizontal = "prefix+."
+split_vertical = "prefix+/"
+
 # 日本語 IME 対応（要サーバー再起動）
 [experimental]
 switch_ascii_input_source_in_prefix = true
