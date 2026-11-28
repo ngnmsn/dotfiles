@@ -12,8 +12,15 @@ default_shell = "/opt/homebrew/bin/fish"
 [ui.toast]
 delivery = "system"
 
-# ペイン分割のキーバインド
 [keys]
+# prefix を ctrl+b から ctrl+q に変更
+prefix = "ctrl+q"
+
+# prefix+w で session navigator を開く（workspace navigation は prefix+g に入れ替え）
+goto = "prefix+w"
+workspace_picker = "prefix+g"
+
+# ペイン分割のキーバインド
 split_horizontal = "prefix+."
 split_vertical = "prefix+/"
 
