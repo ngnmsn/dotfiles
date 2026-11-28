@@ -10,3 +10,6 @@ rm -rf ~/.config/ghostty
 ln -sf ~/dotfiles/.config/ghostty ~/.config/ghostty
 mkdir -p ~/.config/herdr
 ln -sf ~/dotfiles/.config/herdr/config.toml ~/.config/herdr/config.toml
+mkdir -p ~/.claude
+ln -sf ~/dotfiles/claude/settings.json ~/.claude/settings.json
+ln -sf ~/dotfiles/claude/statusline-command.sh ~/.claude/statusline-command.sh
