@@ -39,6 +39,7 @@ GRN="${ESC}[38;5;114m"
 YEL="${ESC}[38;5;221m"
 RED="${ESC}[38;5;203m"
 GRY="${ESC}[38;5;245m"
+TRACK="${ESC}[38;5;238m"
 SEP="${GRY} │ ${RST}"
 
 # ---- helpers ----
@@ -49,15 +50,16 @@ color_for() {
   fi
 }
 
+# Line bar: ━━━━━━━━━━ — filled and track use the same glyph so they align
+# vertically; only the color differs (filled = color, track = dim gray)
 bar() {
-  local pct=$1 w=${2:-10} filled i out=""
+  local pct=$1 w=${2:-10} color=${3:-} filled i fill="" track=""
   filled=$(( (pct * w + 50) / 100 ))
   [ "$filled" -gt "$w" ] && filled=$w
   [ "$filled" -lt 0 ] && filled=0
-  for ((i = 0; i < w; i++)); do
-    if [ "$i" -lt "$filled" ]; then out+="█"; else out+="░"; fi
-  done
-  printf '%s' "$out"
+  for ((i = 0; i < filled; i++)); do fill+="━"; done
+  for ((i = filled; i < w; i++)); do track+="━"; done
+  printf '%s%s%s%s%s%s' "$color" "$fill" "$RST" "$TRACK" "$track" "$RST"
 }
 
 to_int() {
@@ -98,7 +100,7 @@ limit_part() { # label pct [reset_epoch]
   p=$(to_int "$2")
   c=$(color_for "$p")
   if [ -n "$3" ]; then rem=$(fmt_remaining "$3"); at=$(fmt_reset "$3"); fi
-  printf '%s%s%s %s%s%s %s%d%%%s' "$GRY" "$label" "$RST" "$c" "$(bar "$p" 8)" "$RST" "$c" "$p" "$RST"
+  printf '%s%s%s %s %s%d%%%s' "$GRY" "$label" "$RST" "$(bar "$p" 8 "$c")" "$c" "$p" "$RST"
   if [ -n "$at" ]; then printf ' %s〜%s%s' "$GRY" "$at" "$RST"; fi
   if [ -n "$rem" ]; then printf ' %s(%s)%s' "$GRY" "$rem" "$RST"; fi
 }
@@ -144,10 +146,10 @@ parts+=("$m")
 if [ -n "$ctx" ]; then
   cp=$(to_int "$ctx")
   cc=$(color_for "$cp")
-  c="${GRY}ctx${RST} ${cc}$(bar "$cp" 10)${RST} ${cc}${cp}%${RST}"
+  c="${GRY}ctx${RST} $(bar "$cp" 10 "$cc") ${cc}${cp}%${RST}"
   if [ -n "$ctx_size" ]; then c+=" ${GRY}/ $(fmt_tokens "$ctx_size")${RST}"; fi
 else
-  c="${GRY}ctx $(bar 0 10) --${RST}"
+  c="${GRY}ctx${RST} $(bar 0 10) ${GRY}--${RST}"
 fi
 parts+=("$c")
 
