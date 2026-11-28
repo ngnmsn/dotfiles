@@ -28,6 +28,7 @@ alias cdd "cd ~/Documents/develop"
 alias vi "nvim"
 alias vifish "nvim ~/.config/fish/config.fish"
 alias sfish "source ~/.config/fish/config.fish"
+alias bud "brew update && brew upgrade && brew upgrade --cask --greedy && brew cleanup --prune=all"
 
 #Color
 export LSCOLORS=hxfxcxdxbxegedabagacad
