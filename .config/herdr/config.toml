@@ -12,6 +12,13 @@ default_shell = "/opt/homebrew/bin/fish"
 [ui.toast]
 delivery = "system"
 
+# サイドバーの spaces / agent の各項目の間に1行空ける（標準は 0 で詰まって見える）
+[ui.sidebar.spaces]
+row_gap = 1
+
+[ui.sidebar.agents]
+row_gap = 1
+
 [keys]
 # prefix を ctrl+b から ctrl+q に変更
 prefix = "ctrl+q"
