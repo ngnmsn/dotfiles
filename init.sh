@@ -6,6 +6,8 @@ ln -sf ~/dotfiles/.gitconfig ~/.gitconfig
 ln -sf ~/dotfiles/.tmux.conf ~/.tmux.conf
 rm -rf ~/.config/fish
 ln -sf ~/dotfiles/.config/fish ~/.config/fish
+fish -c 'fisher update'
+ln -sf ~/dotfiles/.config/starship.toml ~/.config/starship.toml
 rm -rf ~/.config/nvim
 ln -sf ~/dotfiles/.config/nvim ~/.config/nvim
 rm -rf ~/.config/ghostty
