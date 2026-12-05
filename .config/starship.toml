@@ -8,8 +8,10 @@
 # ブロックのつながり: [user@host] → directory → [git]   ([] は条件付き)
 #   - user@host の後ろには必ず directory が来るので、黄→青の三角を固定で付ける
 #   - directory の後ろは git の有無で変わる:
-#       git あり → git ブロックの先頭に 青→紫 の三角
+#       git あり → git ブロックの先頭に 青→灰 の三角
 #       git なし → custom.dir_end が 青→背景 の三角を出す
+#   - 配色: directory は青に黒文字で目立たせ、git は灰に色付き文字で控えめにする
+#     (明るさに差のある2色を並べてメリハリを出す)
 #   - 言語のバージョンは独立した緑のブロック
 
 add_newline = true
@@ -18,7 +20,7 @@ format = """
 ($username$hostname[](fg:yellow bg:blue))\
 $directory\
 ${custom.dir_end}\
-([](fg:blue bg:purple)$git_branch$git_state$git_status[](fg:purple))\
+([](fg:blue bg:bright-black)$git_branch$git_state$git_status[](fg:bright-black))\
 ( $nodejs$java$python[](fg:green))\
 $fill\
 $status\
@@ -62,15 +64,15 @@ format = "[](fg:blue)"
 [git_branch]
 symbol = " "
 format = "[ $symbol$branch ]($style)"
-style = "fg:black bg:purple bold"
+style = "fg:purple bg:bright-black bold"
 
 [git_state]
 format = "[$state( $progress_current/$progress_total) ]($style)"
-style = "fg:black bg:purple"
+style = "fg:red bg:bright-black bold"
 
 [git_status]
 format = "[($all_status$ahead_behind )]($style)"
-style = "fg:black bg:purple"
+style = "fg:yellow bg:bright-black"
 conflicted = "=${count}"
 ahead = "⇡${count}"
 behind = "⇣${count}"
