@@ -57,4 +57,15 @@ set -gx FZF_DEFAULT_OPTS "--cycle --layout=reverse --border=rounded --height=90%
 if status is-interactive
     starship init fish | source
     zoxide init fish | source
+
+    # 何も入力せずに Enter を押すと fish は CMD_DURATION を更新しないため、
+    # 前回の実行時間がプロンプトに出続ける。コマンドを実行しなかったときは 0 に戻す
+    # (fish_postexec は空のコマンドでは発生しない)
+    function __mark_command_executed --on-event fish_postexec
+        set -g __command_executed 1
+    end
+    function __clear_stale_cmd_duration --on-event fish_prompt
+        set -q __command_executed; or set -g CMD_DURATION 0
+        set -e __command_executed
+    end
 end
