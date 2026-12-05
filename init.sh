@@ -3,7 +3,6 @@
 brew bundle --file ~/dotfiles/Brewfile
 
 ln -sf ~/dotfiles/.gitconfig ~/.gitconfig
-ln -sf ~/dotfiles/.tmux.conf ~/.tmux.conf
 rm -rf ~/.config/fish
 ln -sf ~/dotfiles/.config/fish ~/.config/fish
 fish -c 'fisher update'

@@ -10,20 +10,6 @@ for file in $fisher_path/conf.d/*.fish
     source $file
 end
 
-# theme
-set -g theme_powerline_fonts no
-set -g theme_nerd_fonts yes
-set -g theme_display_user yes
-set -g theme_display_hostname yes
-set -g theme_color_scheme terminal-dark
-set -g theme_show_exit_status yes
-set -g theme_display_git_default_branch yes
-set -g fish_prompt_pwd_dir_length 1
-set -g theme_hide_hostname no
-set -g theme_hostname always
-set -g theme_display_date yes
-set -g theme_date_format "+%Y/%m/%d %H:%M:%S"
-
 # aliases
 alias ls "eza --icons --group-directories-first"
 alias la "eza -a --icons --group-directories-first"
@@ -31,16 +17,11 @@ alias ll "eza -l --git --icons --group-directories-first"
 alias lla "eza -la --git --icons --group-directories-first"
 alias lt "eza --tree --level=2 --icons --group-directories-first"
 alias g git
-alias t "tmux"
-alias tk "tmux kill-server"
 alias cdd "cd ~/Documents/develop"
 alias vi "nvim"
 alias vifish "nvim ~/.config/fish/config.fish"
 alias sfish "source ~/.config/fish/config.fish"
 alias bud "brew update && brew upgrade && brew upgrade --cask --greedy && brew cleanup --prune=all"
-
-#Color
-export LSCOLORS=hxfxcxdxbxegedabagacad
 
 # Path (fish_add_path は重複を追加しないので再読込しても PATH が膨らまない)
 /opt/homebrew/bin/brew shellenv fish | source

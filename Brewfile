@@ -5,9 +5,7 @@ brew "fish"
 brew "fisher"
 brew "herdr"
 brew "starship"
-brew "tmux"
 cask "ghostty"
-cask "iterm2"
 
 # ---- fonts ----
 cask "font-sauce-code-pro-nerd-font"
