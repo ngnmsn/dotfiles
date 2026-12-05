@@ -1,5 +1,9 @@
 onboarding = false
 
+# Ghostty のテーマ（ターミナルの色）に追従させる
+[theme]
+name = "terminal"
+
 # Ghostty の背景透過 (opacity 0.9 + blur) を herdr のパネルにも通す
 [theme.custom]
 panel_bg = "reset"
