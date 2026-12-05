@@ -1,7 +1,5 @@
 set fish_greeting ""
 
-set -gx TERM xterm-256color
-
 # theme
 set -g theme_powerline_fonts no
 set -g theme_nerd_fonts yes
@@ -33,13 +31,20 @@ alias bud "brew update && brew upgrade && brew upgrade --cask --greedy && brew c
 #Color
 export LSCOLORS=hxfxcxdxbxegedabagacad
 
-#Path
-set -x PATH /opt/homebrew/bin $PATH
-set -x JAVA_HOME (/usr/libexec/java_home -v "21")
-set -x PATH $JAVA_HOME $PATH
+# Path (fish_add_path は重複を追加しないので再読込しても PATH が膨らまない)
+/opt/homebrew/bin/brew shellenv fish | source
+set -gx JAVA_HOME (/usr/libexec/java_home -v 21)
+fish_add_path -g -m $JAVA_HOME/bin
 
-#Node
-eval "$(nodenv init -)"
+# Node
+nodenv init - fish | source
+
+# nodenv init や親シェルから受け継いだ PATH の重複を、順序を保って取り除く
+set -l uniq_path
+for p in $PATH
+    contains -- $p $uniq_path; or set -a uniq_path $p
+end
+set -gx PATH $uniq_path
 
 # set -x PATH $HOME/.nodebrew/current/bin $PATH
 # set -x PYENV_ROOT $HOME/.pyenv
