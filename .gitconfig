@@ -30,3 +30,12 @@
   	add-unmerged = "!f() { git ls-files --unmerged | cut -f2 | sort -u ; }; git add `f`"
 [init]
   	defaultBranch = main
+[core]
+	pager = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	# 配色はターミナルの16色を使い、背景の明暗は自動判定させる
+	syntax-theme = ansi
+	navigate = true
+	line-numbers = true

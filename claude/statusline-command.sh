@@ -28,18 +28,21 @@ eval "$(printf '%s' "$input" | jq -r '
   @sh "wt=\(.workspace.git_worktree // "")"
 ')"
 
-# ---- colors (256-color, chosen to stay readable when dimmed) ----
+# ---- colors ----
 ESC=$'\033'
 RST="${ESC}[0m"
 BOLD="${ESC}[1m"
-BLUE="${ESC}[38;5;75m"
-CYAN="${ESC}[38;5;80m"
-MAG="${ESC}[38;5;176m"
-GRN="${ESC}[38;5;114m"
-YEL="${ESC}[38;5;221m"
-RED="${ESC}[38;5;203m"
-GRY="${ESC}[38;5;245m"
-TRACK="${ESC}[38;5;238m"
+# ANSI 16-color palette so the status line follows the Ghostty theme
+# (incl. light/dark switching). GRY = palette 7 for readable secondary text,
+# TRACK = palette 8 (the dimmest gray) for the unfilled part of bars.
+BLUE="${ESC}[34m"
+CYAN="${ESC}[36m"
+MAG="${ESC}[35m"
+GRN="${ESC}[32m"
+YEL="${ESC}[33m"
+RED="${ESC}[31m"
+GRY="${ESC}[37m"
+TRACK="${ESC}[90m"
 SEP="${GRY} │ ${RST}"
 
 # ---- helpers ----

@@ -1,15 +1,17 @@
 # Neovim ミニマル設定
 
-プラグインなしのシンプルで軽量なNeovim設定です。
+シンプルで軽量なNeovim設定です。プラグインはカラースキーム（tokyonight.nvim）だけで、Neovim 標準の `vim.pack` で管理しています。初回起動時に自動でインストールされ、バージョンは `nvim-pack-lock.json` に記録されます。
 
 ## 📁 構成
 
 ```
 .config/nvim/
-├── init.lua          # メインの設定ファイル
+├── init.lua              # メインの設定ファイル
+├── nvim-pack-lock.json   # vim.pack のロックファイル（初回起動時に生成）
 └── lua/
-    ├── options.lua   # 基本設定（表示、編集、検索など）
-    └── keymaps.lua   # キーマッピング
+    ├── options.lua       # 基本設定（表示、編集、検索など）
+    ├── keymaps.lua       # キーマッピング
+    └── colorscheme.lua   # カラースキーム（Ghostty と同じ TokyoNight）
 ```
 
 ## 🚀 セットアップ
