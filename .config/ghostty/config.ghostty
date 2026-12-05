@@ -5,8 +5,9 @@ font-size = 13
 font-thicken = true
 adjust-cell-height = 10%
 
-# theme: macOS のライト/ダークに合わせて切り替える
-theme = light:TokyoNight Day,dark:TokyoNight
+# theme: macOS の外観に関係なく常にダーク
+# (TokyoNight Day はコントラストが低く、透過と合わせると読みにくいため)
+theme = TokyoNight
 
 # window
 background-opacity = 0.9
