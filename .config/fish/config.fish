@@ -21,7 +21,7 @@ alias cdd "cd ~/Documents/develop"
 alias vi "nvim"
 alias vifish "nvim ~/.config/fish/config.fish"
 alias sfish "source ~/.config/fish/config.fish"
-alias bud "brew update && brew upgrade && brew upgrade --cask --greedy && brew cleanup --prune=all"
+alias bud "brew update && brew upgrade -y && brew upgrade --cask --greedy -y && brew cleanup --prune=all"
 
 # Path (fish_add_path は重複を追加しないので再読込しても PATH が膨らまない)
 /opt/homebrew/bin/brew shellenv fish | source
