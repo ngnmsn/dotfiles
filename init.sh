@@ -1,5 +1,7 @@
 #!/bin/sh
 
+brew bundle --file ~/dotfiles/Brewfile
+
 ln -sf ~/dotfiles/.gitconfig ~/.gitconfig
 ln -sf ~/dotfiles/.tmux.conf ~/.tmux.conf
 rm -rf ~/.config/fish
