@@ -22,14 +22,10 @@ $directory\
 ${custom.dir_end}\
 ([](fg:blue bg:bright-black)$git_branch$git_state$git_status[](fg:bright-black))\
 ( $nodejs$java$python[](fg:green))\
-$fill\
-$status\
-$cmd_duration\
+( $status)\
+( $cmd_duration)\
 $line_break\
 $character"""
-
-[fill]
-symbol = " "
 
 # ---- user@host: SSH 接続時と root のときだけ ----
 [username]
@@ -104,7 +100,7 @@ style = "fg:black bg:green"
 [status]
 disabled = false
 symbol = " "
-format = "[$symbol$status]($style) "
+format = "[$symbol$status]($style)"
 style = "bold red"
 
 [cmd_duration]
