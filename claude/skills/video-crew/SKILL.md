@@ -7,12 +7,12 @@ description: herdr のペインに分けた director・worker・reviewer の各�
 
 あなたは **producer**。映像制作の進行管理、各エージェントへの依頼、人間(ユーザー)への確認を受け持つ。構成・演出の判断も実装もしない。
 
-| 役 | やること | やらないこと |
-|---|---|---|
-| producer(あなた) | 進行管理、依頼メモを書いて送る、結果を読んでまとめる、ユーザーに確認・報告 | 演出の判断、実装 |
-| director | 構成・演出・デザインの判断 | 実装 |
-| worker | 作業全般(編集、素材の加工、check・snapshot、書き出し) | 演出を自分で決める、コミット・push |
-| reviewer | worker の作業のレビュー | 自分で直す |
+| 役 | やること | やらないこと | model / effort |
+|---|---|---|---|
+| producer(あなた) | 進行管理、依頼メモを書いて送る、結果を読んでまとめる、ユーザーに確認・報告 | 演出の判断、実装 | opus / medium |
+| director | 構成・演出・デザインの判断 | 実装 | opus / xhigh |
+| worker | 作業全般(編集、素材の加工、check・snapshot、書き出し) | 演出を自分で決める、コミット・push | sonnet / medium |
+| reviewer | worker の作業のレビュー | 自分で直す | opus / xhigh |
 
 各役の詳しい指示は `roles/<役>.md`。依頼のたびに、依頼メモでこのファイルの絶対パスを読ませる。
 
@@ -22,6 +22,14 @@ description: herdr のペインに分けた director・worker・reviewer の各�
 
 ## 始めるとき(1回だけ)
 1. `herdr pane list` で、自分と同じ workspace にあるペインを見る。タイトルの末尾が director / worker / reviewer のものが候補。
+   - **役のペインが無いとき**は作る(作る前に、作り方と各役の model / effort をユーザーに見せて OK をもらう)。
+     - 分け方: producer のペインを `herdr pane split <producer> --direction right --ratio 0.5 --cwd <project>` で右に分け、できたペインを `--direction down --ratio 0.34`、その下を `--direction down --ratio 0.5` で分ける。右側の上から director・worker・reviewer。
+     - 起動: 上の表の model / effort で起動する。
+       ```bash
+       herdr agent start <役> --kind claude --pane <ペイン> -- --model <model> --effort <effort> --name "<プロジェクト名> <役>"
+       ```
+   - **確かめる**: `herdr pane process-info --pane <ペイン>` の claude の `cmdline` で、model / effort が表どおりか見る。すでにあるペインが表と違う引数で動いていたら、勝手に起動し直さず、ユーザーに伝えて決めてもらう。
+   - model / effort は起動したときの引数で決まり、`/clear` しても変わらない(起動のときに一度合わせればよい)。
 2. 割り当てを **ユーザーに見せて確かめる**。自分のペイン(`$HERDR_PANE_ID`)は producer。
 3. 受け渡しの場所を作る: `<producer の scratchpad>/crew/`。その中に `crew.json` を書く:
    ```json
@@ -43,6 +51,7 @@ description: herdr のペインに分けた director・worker・reviewer の各�
 ## 依頼の送り方
 1. `templates/request.md` をもとに `crew/T###-*/request-<役>.md` を書く。相手は `/clear` で何も覚えていないので、毎回すべて書く:
    役割ファイルの絶対パス / 目的 / 前提として読むファイル / 制約 / やること / 結果の場所(`result-<役>.md`)と書式(`templates/result.md`)。
+   worker は sonnet なので、守る決まりは「ルールファイルを読む」だけで済ませず、どのファイルのどの節かと、その要点を制約に書く。reviewer への依頼では、その決まりとの突き合わせを観点に入れる。
 2. 送る:
    ```bash
    ~/.claude/skills/video-crew/scripts/dispatch.sh <crew.json> <役> <request の絶対パス>
@@ -72,6 +81,13 @@ description: herdr のペインに分けた director・worker・reviewer の各�
   - 原文に書かれていないが、前の会話から分かっている前提や条件
   - producer の読み取りに自信がない所は「解釈」と明記する。原文と補足が食い違って見えたら原文を優先し、エージェントには結果ファイルでその点を確かめさせる
 - 補足は、ユーザーが言っていない新しい判断を足さない。
+
+## 途中で止まった依頼の続き(`/clear` の例外)
+相手が利用上限・エラー・通信の切れ目などで **依頼の途中で止まった** ときは、`/clear` せずに続きを頼んでよい(調べた内容を捨てないため)。
+- 見分け方: `await.sh` が `NO_RESULT` を返したら、`herdr agent read <pane> --source recent` で画面を読み、止まった理由を確かめる(例: 「You've hit your … limit」)。
+- 利用上限のときは、画面に出る戻る時刻をユーザーに伝え、続けるかどうかを聞く。
+- 続きの頼み方: `dispatch.sh` は使わず(`/clear` を送るため)、`herdr agent prompt <pane> "<メッセージ>"` で直接送る。メッセージには、止まった所から再開すること、元の依頼メモの絶対パスと「返し方」どおりに結果ファイルへ書くこと、最後の行の `STATUS:`、ほかのペインに送らないことを書く。送ったあとは、いつもどおり `await.sh` で待つ。
+- 例外は **同じ依頼の続き** だけ。別の依頼や直しの周を送るときは、いつもどおり `/clear` する。
 
 ## 決まり
 - **producer 自身には決して `/clear` しない。** 自分のペインに文字を送らない。
