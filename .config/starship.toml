@@ -2,16 +2,24 @@
 
 # 色はすべてターミナルの16色 (ANSI) の名前で指定する。
 # Ghostty のテーマ (ライト/ダーク切替を含む) を変えるとプロンプトも追従する。
-#  /  は Nerd Font の丸いキャップ。
+#  は Nerd Font の右向き三角 (powerline の区切り)。
 # ( ... ) で囲んだ部分は、中のモジュールが何も出さないときは丸ごと非表示になる。
+#
+# ブロックのつながり: [user@host] → directory → [git]   ([] は条件付き)
+#   - user@host の後ろには必ず directory が来るので、黄→青の三角を固定で付ける
+#   - directory の後ろは git の有無で変わる:
+#       git あり → git ブロックの先頭に 青→紫 の三角
+#       git なし → custom.dir_end が 青→背景 の三角を出す
+#   - 言語のバージョンは独立した緑のブロック
 
 add_newline = true
 
 format = """
-([](fg:yellow)$username$hostname[](fg:yellow) )\
-[](fg:blue)$directory[](fg:blue) \
-([](fg:purple)$git_branch$git_state$git_status[](fg:purple) )\
-([](fg:green)$nodejs$java$python[](fg:green) )\
+($username$hostname[](fg:yellow bg:blue))\
+$directory\
+${custom.dir_end}\
+([](fg:blue bg:purple)$git_branch$git_state$git_status[](fg:purple))\
+( $nodejs$java$python[](fg:green))\
 $fill\
 $status\
 $cmd_duration\
@@ -42,6 +50,13 @@ read_only_style = "fg:red bg:blue"
 truncation_length = 3
 truncation_symbol = "…/"
 truncate_to_repo = false
+
+# git repo の外でだけ、directory の右端を閉じる三角を出す
+# (shell は起動の速い sh を使う。fish だと毎回設定を読み込んで遅くなる)
+[custom.dir_end]
+when = "! git rev-parse --is-inside-work-tree >/dev/null 2>&1"
+shell = ["sh"]
+format = "[](fg:blue)"
 
 # ---- git ----
 [git_branch]
