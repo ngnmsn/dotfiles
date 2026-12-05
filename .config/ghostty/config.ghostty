@@ -1,19 +1,32 @@
-# font
+# font: 英字は SauceCodePro、日本語は PlemolJP にフォールバックさせる
 font-family = "SauceCodePro Nerd Font Mono"
+font-family = "PlemolJP Console NF"
 font-size = 13
+font-thicken = true
+adjust-cell-height = 10%
 
-# theme
-theme = TokyoNight
+# theme: macOS のライト/ダークに合わせて切り替える
+theme = light:TokyoNight Day,dark:TokyoNight
 
 # window
 background-opacity = 0.9
 background-blur = 20
-window-padding-x = 8
-window-padding-y = 6
+macos-titlebar-style = hidden
+window-padding-x = 14
+window-padding-y = 10
 window-padding-balance = true
+
+# cursor: 離れた位置へ移動したときに残像を出す
+cursor-style = bar
+custom-shader = shaders/cursor_trail.glsl
 
 # input
 mouse-hide-while-typing = true
+# 左 option を Alt として送る (fzf.fish の Ctrl+Alt+F などに必要)
+macos-option-as-alt = left
 
 # shell integration: SSH 先に xterm-ghostty の terminfo を送って表示崩れを防ぐ
 shell-integration-features = ssh-terminfo,ssh-env
+
+# どこからでも ctrl+` で引き出せるドロップダウン端末 (macOS のアクセシビリティ権限が必要)
+keybind = global:ctrl+grave_accent=toggle_quick_terminal
