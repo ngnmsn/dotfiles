@@ -8,6 +8,9 @@
 const float DURATION = 0.2;  // 残像が消えるまでの秒数
 const float OPACITY  = 0.6;  // 残像の最大の濃さ
 const float MIN_JUMP = 1.0;  // 行の高さの何倍以上動いたら残像を出すか (1文字ずつのタイピングでは出さない)
+const float MAX_JUMP = 10.0; // 行の高さの何倍より遠ければ残像を出さないか (横なら約2文字で行の高さ1つ分)。
+                             // herdr のペインの切り替えは Ghostty からは画面を横切る移動に見え、
+                             // 画面に線が残って邪魔なので出さない
 
 float sdBox(vec2 p, vec2 halfSize) {
     vec2 d = abs(p) - halfSize;
@@ -53,7 +56,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
     vec2 head = rectCenter(iCurrentCursor);
     vec2 prev = rectCenter(iPreviousCursor);
-    if (distance(head, prev) < iCurrentCursor.w * MIN_JUMP) {
+    float jump = distance(head, prev);
+    if (jump < iCurrentCursor.w * MIN_JUMP || jump > iCurrentCursor.w * MAX_JUMP) {
         return;
     }
 

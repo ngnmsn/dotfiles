@@ -12,6 +12,7 @@
 - **herdr の中では、行の右端まで文字を並べると折り返す**（`references/prompt.md`）。
 - **fzf.fish の Ctrl+Alt 系のキーには、** Ghostty の `macos-option-as-alt = left` が必要。押すのは **左** option。
 - **ライトモードは読みにくい。** TokyoNight Day のコントラストの低さと背景の透過が重なるため、今はダークに固定している（`references/colors.md`）。macOS の外観は「自動」になっている。
+- **herdr でペインを移ると、カーソルの残像が画面を横切る線になる。** Ghostty からはペインの切り替えが「カーソルが遠くへ飛んだ」ようにしか見えず、シェーダーでは区別できない。`cursor_trail.glsl` の `MAX_JUMP`（行の高さの何倍より遠ければ残像を出さないか）で抑えている。同じペインの中の遠い移動（長いコマンドのあとの Enter、nvim の `gg` など）でも残像が出なくなる。
 
 ## fish
 - **PATH の重複。**
