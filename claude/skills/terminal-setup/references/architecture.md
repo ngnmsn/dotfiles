@@ -8,7 +8,7 @@ Ghostty            TERM=xterm-ghostty。テーマ・フォント・透過・カ�
        ├ Starship  プロンプト
        ├ zoxide    `z` / `zi` でディレクトリ移動
        ├ fzf.fish  Ctrl+R 履歴、Ctrl+Alt+F ファイル、Ctrl+Alt+L git log、Ctrl+Alt+S git status
-       └ CLI       eza (ls 系のエイリアス)・bat・fd・rg・delta (git の pager)・lazygit・btop・gh
+       └ CLI       eza (ls 系の abbr)・bat・fd・rg・delta (git の pager)・lazygit・btop・gh
 nvim               tokyonight.nvim（vim.pack で管理）
 Claude Code        statusline は claude/statusline-command.sh
 ```
@@ -22,7 +22,7 @@ Ghostty を直接開いたウィンドウと quick terminal では herdr を通�
 | `.config/ghostty/config.ghostty` | `~/.config/ghostty/`（ディレクトリごと） | テーマ・フォント・透過・カーソル・キー | Ghostty で `cmd+shift+,`。`macos-titlebar-style` は新しいウィンドウから |
 | `.config/ghostty/shaders/cursor_trail.glsl` | 同上 | カーソルの残像（先頭の `DURATION`・`OPACITY`・`MIN_JUMP` で調整） | `cmd+shift+,` |
 | `.config/herdr/config.toml` | `~/.config/herdr/config.toml` | herdr のテーマ・キー・シェル | `herdr server reload-config`（`prefix+shift+r`）。コメントに「要サーバー再起動」とあるものは再起動 |
-| `.config/fish/config.fish` | `~/.config/fish/`（ディレクトリごと） | エイリアス・PATH・環境変数・各ツールの初期化 | 新しいペインを開くか `sfish` |
+| `.config/fish/config.fish` | `~/.config/fish/`（ディレクトリごと） | abbr・PATH・環境変数・各ツールの初期化 | 新しいペインを開くか `sfish` |
 | `.config/fish/fish_plugins` | 同上 | fisher で入れるプラグインの一覧（今は fzf.fish だけ） | `fisher update` |
 | `.config/fish/conf.d/fish_frozen_*.fish` | 同上 | fish 4.3 の移行で作られた配色・キー設定（ANSI 名なのでテーマに追従） | 新しいペイン |
 | `.config/starship.toml` | `~/.config/starship.toml` | プロンプト | 次のプロンプトから即時 |

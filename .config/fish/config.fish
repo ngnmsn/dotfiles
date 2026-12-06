@@ -10,18 +10,18 @@ for file in $fisher_path/conf.d/*.fish
     source $file
 end
 
-# aliases
-alias ls "eza --icons --group-directories-first"
-alias la "eza -a --icons --group-directories-first"
-alias ll "eza -l --git --icons --group-directories-first"
-alias lla "eza -la --git --icons --group-directories-first"
-alias lt "eza --tree --level=2 --icons --group-directories-first"
-alias g git
-alias cdd "cd ~/Documents/develop"
-alias vi "nvim"
-alias vifish "nvim ~/.config/fish/config.fish"
-alias sfish "source ~/.config/fish/config.fish"
-alias bud "brew update && brew upgrade -y && brew upgrade --cask --greedy -y && brew cleanup --prune=all"
+# abbr: スペースか Enter で中身のコマンドに展開される (alias は関数になり展開されない)
+abbr -a ls "eza --icons --group-directories-first"
+abbr -a la "eza -a --icons --group-directories-first"
+abbr -a ll "eza -l --git --icons --group-directories-first"
+abbr -a lla "eza -la --git --icons --group-directories-first"
+abbr -a lt "eza --tree --level=2 --icons --group-directories-first"
+abbr -a g git
+abbr -a cdd "cd ~/Documents/develop"
+abbr -a vi "nvim"
+abbr -a vifish "nvim ~/.config/fish/config.fish"
+abbr -a sfish "source ~/.config/fish/config.fish"
+abbr -a bud "brew update && brew upgrade -y && brew upgrade --cask --greedy -y && brew cleanup --prune=all"
 
 # Path (fish_add_path は重複を追加しないので再読込しても PATH が膨らまない)
 /opt/homebrew/bin/brew shellenv fish | source

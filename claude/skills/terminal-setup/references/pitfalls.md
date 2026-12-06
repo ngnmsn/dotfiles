@@ -25,6 +25,7 @@
   - `fish_plugins` は置き場所に関係なく `~/.config/fish/` に書かれる（repo で管理する）。
 - **`fish_variables` は `.gitignore` 済み。** fisher の状態などマシンごとの値が書き込まれるため。
 - **zoxide 0.11 で z の履歴を取り込む書き方:** `_Z_DATA=<z のデータファイル> zoxide import z`。`--from` という引数はない。
+- **短縮コマンドは `alias` ではなく `abbr -a` で書く。** fish の `alias` は関数を作るだけで、打った文字は展開されない（ユーザーは展開されるほうを好む）。`abbr` はコマンドの位置でだけ、スペースか Enter で展開され、履歴にも展開後のコマンドが残る。スクリプトの中には効かない。
 
 ## Homebrew・アンインストール
 - **`brew uninstall` は、ほかから使われなくなった依存パッケージも自動で消す**（tmux を消したとき libevent も消えた）。
