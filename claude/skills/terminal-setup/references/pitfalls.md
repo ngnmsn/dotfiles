@@ -46,3 +46,4 @@
 
 ## Claude Code の設定
 - **`/auto-mode-setup` は `~/.claude/settings.json` に `autoMode` のブロックを書き込む。** その内容には、git の remote やシェルの履歴から集めた環境の情報が含まれる。このファイルは dotfiles（公開 repo）へのリンクなので、コミットする前に必ず差分を確認する。以前は、ユーザーの判断でブロックを削除した。
+- **herdr を再起動したあとに Claude Code の会話へ戻るには、herdr の Claude 連携が要る。** `herdr integration install claude` で `~/.claude/hooks/herdr-agent-state.sh` が作られ、`settings.json` に SessionStart のフックが登録される（`init.sh` で実行）。入っているかは `herdr integration status` で確かめる。`settings.json` が書き換わったときにフックが消えると、ペインとディレクトリだけが戻り、会話には戻らなくなる。

@@ -16,6 +16,8 @@ ln -sf ~/dotfiles/.config/herdr/config.toml ~/.config/herdr/config.toml
 mkdir -p ~/.claude
 ln -sf ~/dotfiles/claude/settings.json ~/.claude/settings.json
 ln -sf ~/dotfiles/claude/statusline-command.sh ~/.claude/statusline-command.sh
+# herdr 再起動後に Claude Code の会話へ戻るためのフック (~/.claude/hooks に置かれ、settings.json にも登録される)
+herdr integration install claude
 mkdir -p ~/.claude/skills
 for d in ~/dotfiles/claude/skills/*/; do
   name=$(basename "$d")
