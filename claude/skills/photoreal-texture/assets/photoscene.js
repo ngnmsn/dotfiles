@@ -24,7 +24,7 @@ void main(){
   c=mx(c,vec3(90,74,58)/255.,t.b*.45*uAge);
   c*=1.-vec3(.03,.035,.045)*t.r;
   // インク: 紙の目に沿って濃さが変わり、線の縁が少し濃い
-  float ink=t.a*(.80+.30*gn(q*.55+11.)+.12*gn(q*.05));
+  float ink=t.a*(.95+.24*gn(q*.55+11.)+.12*gn(q*.05));
   float rim=smoothstep(.25,.6,t.a)*(1.-smoothstep(.6,.95,t.a));
   c=mix(c,uInkColor,clamp(ink+.12*rim,0.,.97));
   o=vec4(c,1.-smoothstep(-.8,.8,d));
@@ -238,7 +238,8 @@ void main(){
     const K = 5, [pw, ph] = opt.paper, UW = pw * K, UH = ph * K, S = opt.textureScale || 2, TW = Math.round(UW * S), TH = Math.round(UH * S);
     const blocks = (opt.text || []).map((b) => ({ ...b, x: b.x * K, y: b.y * K, size: b.size * K, tracking: (b.tracking || 0) * K, maxWidth: b.maxWidth && b.maxWidth * K }));
     for (const b of blocks) await kit.checkFont(b);
-    const built = kit.paperLayers(TW, TH, S, seed, blocks);
+    const built = kit.paperLayers(TW, TH, S, seed, opt.handwriting === false ? blocks : []);
+    if (opt.handwriting !== false) built.layers[3] = kit.handLayer(TW, TH, S, seed, blocks);
     const tLayers = tex(gl.CLAMP_TO_EDGE, () => u8(packed(built.layers, TW, TH), TW, TH));
     const tPaper = tex(gl.CLAMP_TO_EDGE, () => u8(null, TW, TH));
     const tPaperH = tex(gl.CLAMP_TO_EDGE, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, TW, TH, 0, gl.RGBA, gl.HALF_FLOAT, null));

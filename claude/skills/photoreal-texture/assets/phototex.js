@@ -255,6 +255,69 @@ void main(){
     return { layers: [f, x2, s2, q], bounds };
   }
 
+  /* 手書き。書体を下敷きにして、1字ずつ形・太さ・濃さ・並びを変える。
+   * 同じ字も、出てくるたびに違う形になる。戻り値はインクの layer(アルファ)
+   * b.hand: { weight, wobble, pressure, drift, tight } すべて 1 が標準 */
+  function handLayer(TW, TH, S, seed, blocks) {
+    const R = rng(seed ^ 0x2c1b3c6d), ink = new Float32Array(TW * TH), g = ctx2d(8, 8);
+    const noise = () => { // なめらかなノイズ(−1〜1)
+      const T = Float32Array.from({ length: 256 }, () => R() * 2 - 1);
+      return (x, y) => {
+        const i = Math.floor(x), j = Math.floor(y), f = x - i, h = y - j, u = f * f * (3 - 2 * f), v = h * h * (3 - 2 * h);
+        const t = (a, b) => T[((a & 15) + ((b & 15) << 4)) & 255];
+        return (t(i, j) * (1 - u) + t(i + 1, j) * u) * (1 - v) + (t(i, j + 1) * (1 - u) + t(i + 1, j + 1) * u) * v;
+      };
+    };
+    const isKana = (c) => /[぀-ヿ]/.test(c), j = (a) => (R() + R() - 1) * a;
+    for (const b of blocks) {
+      const H = { weight: 1, wobble: 1, pressure: 1, drift: 1, tight: 1, ...(b.hand || {}) }, lh = b.size * (b.lineHeight || 1.7);
+      String(b.text).split("\n").forEach((line, li) => {
+        const cs = [...line].map((ch) => {
+          const k = (isKana(ch) ? 0.87 : 1) * (1 + j(0.075)), sz = b.size * k;
+          g.font = FS(b, sz);
+          return { ch, sz, a: g.measureText(ch).width * (1 - 0.07 * H.tight + j(0.05)) + (b.tracking || 0) };
+        });
+        const w = cs.reduce((n, c) => n + c.a, 0), slope = j(0.014) * H.drift - 0.004, dn = noise(), press = j(0.05);
+        let x = b.x - (b.align === "center" ? w / 2 : b.align === "right" ? w : 0) + j(0.14) * b.size * H.drift;
+        const x0 = x, y0 = b.y + li * lh;
+        for (const c of cs) {
+          if (c.ch.trim()) {
+            const px = c.sz * S, B = Math.ceil(px * 1.5), cv = g.canvas;
+            cv.width = cv.height = B;
+            g.filter = `blur(${px * (0.010 + 0.008 * H.weight)}px)`; g.font = FS(b, px); g.textAlign = "center"; g.fillStyle = "#000";
+            g.fillText(c.ch, B / 2, B * 0.76); g.filter = "none";
+            const src = g.getImageData(0, 0, B, B).data, n1 = noise(), n2 = noise(), n3 = noise(), n4 = noise();
+            const at = (X, Y) => {
+              const i = Math.floor(X), k = Math.floor(Y); if (i < 0 || k < 0 || i >= B - 1 || k >= B - 1) return 0;
+              const f = X - i, h = Y - k, o = (k * B + i) * 4 + 3;
+              return ((src[o] * (1 - f) + src[o + 4] * f) * (1 - h) + (src[o + B * 4] * (1 - f) + src[o + B * 4 + 4] * f) * h) / 255;
+            };
+            const rot = j(0.05), sl = 0.035 + j(0.05), sx = 1 + j(0.05), sy = 1 + j(0.05), A = px * 0.040 * H.wobble, A2 = px * 0.006 * H.wobble;
+            const L = px * 0.42, L2 = px * 0.12, ox = (x + c.a / 2) * S - B / 2;
+            const oy = (y0 + (x - x0) * slope + dn((x - x0) / (b.size * 3.2), 3) * b.size * 0.06 * H.drift + j(0.025) * b.size) * S - B * 0.76;
+            const bx = Math.floor(ox), by = Math.floor(oy), fx = ox - bx, fy = oy - by;
+            for (let Y = 0; Y < B; Y++) for (let X = 0; X < B; X++) {
+              const tx = bx + X, ty = by + Y; if (tx < 0 || ty < 0 || tx >= TW || ty >= TH) continue;
+              let u = X - fx - B / 2, v = Y - fy - B * 0.5;
+              const u1 = (u + v * rot + v * sl) / sx, v1 = (v - u * rot) / sy;
+              u = u1 + A * n1(X / L, Y / L) + A2 * n1(X / L2 + 5, Y / L2); v = v1 + A * n2(X / L, Y / L) + A2 * n2(X / L2, Y / L2 + 5);
+              const s0 = at(u + B / 2, v + B / 2); if (s0 < 0.02) continue;
+              const pr = n3(X / (px * 0.26), Y / (px * 0.26)), th = 0.46 - 0.15 * H.weight - press - 0.15 * H.pressure * pr; // 筆圧: 線の太さ
+              const e = Math.min(1, Math.max(0, (s0 - th + 0.16) / 0.32)), cov = e * e * (3 - 2 * e);
+              const den = 0.92 + 0.12 * pr * H.pressure + 0.12 * n4(X / (px * 0.5), Y / (px * 0.5)); // インクの濃淡
+              const o = ty * TW + tx; ink[o] = Math.max(ink[o], cov * Math.min(1, den));
+            }
+          }
+          x += c.a;
+        }
+      });
+    }
+    const q = ctx2d(TW, TH), im = q.createImageData(TW, TH);
+    for (let i = 0; i < ink.length; i++) im.data[i * 4 + 3] = ink[i] * 255;
+    q.putImageData(im, 0, 0);
+    return q;
+  }
+
   function cardLayers(TW, TH, S, seed, blocks) {
     const q = ctx2d(TW, TH), e = ctx2d(TW, TH);
     const bounds = drawText(q, blocks, S, rng(seed), false);
@@ -365,5 +428,5 @@ void main(){
     };
   }
 
-  window.PhotoTex = { create, sway, rng, kit: { COMMON, ctx2d, paperLayers, checkFont } };
+  window.PhotoTex = { create, sway, rng, kit: { COMMON, ctx2d, paperLayers, handLayer, checkFont } };
 })();

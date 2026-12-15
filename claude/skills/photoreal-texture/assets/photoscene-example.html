@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=1920, height=1080" />
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
 <script src="lib/phototex.js"></script><script src="lib/photoscene.js"></script>
-<style>@font-face{font-family:"Klee One";font-weight:600;src:url("assets/fonts/KleeOne-SemiBold.ttf")}
+<style>@font-face{font-family:"Zen Kurenaido";font-weight:400;src:url("assets/fonts/ZenKurenaido-Regular.ttf")}
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#000}#root{position:relative;width:100%;height:100%}canvas{position:absolute;left:0;top:0;width:1920px;height:1080px}</style>
 </head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080"><canvas id="c"></canvas></div>
@@ -12,9 +12,10 @@
 window.__timelines=window.__timelines||{};
 (async()=>{
  const T="assets/tex/rough_linen_";
- const sc=await PhotoScene.create(document.getElementById("c"),{seed:20270117,spp:48,paper:[220,145],
+ const K={font:'"Zen Kurenaido"',weight:400};
+ const sc=await PhotoScene.create(document.getElementById("c"),{seed:20270117,spp:48,paper:[220,145],ink:[.075,.085,.17],
   cloth:{diff:T+"diff.jpg",nor:T+"nor.jpg",disp:T+"disp.jpg",tile:270,tint:[2.0,1.72,1.36]},
-  text:[{text:"いつもありがとう",x:110,y:62,size:17,align:"center"},{text:"また一緒に あの海へ行こう",x:110,y:94,size:10,align:"center"}]});
+  text:[{...K,text:"いつもありがとう",x:110,y:54,size:17,align:"center"},{...K,text:"また一緒に あの海へ行こう\nこれからも どうぞよろしく",x:110,y:84,size:10.5,align:"center",lineHeight:1.9}]});
  const s={t:0};
  const paint=()=>{const t=s.t,w=PhotoTex.sway(t,7,.5);sc.draw({time:t,frame:Math.round(t*30),cam:[-38+6*t/6+w.x,-300+w.y,318-8*t/6],target:[2+w.x*.6,-3+w.y*.6,0],fold:1,curl:.6,goboScale:900,goboAt:[.03*t/6,.01*t/6]})};
  const tl=gsap.timeline({paused:true,onUpdate:paint});tl.to(s,{t:6,duration:6,ease:"none"},0);paint();window.__timelines["main"]=tl;
