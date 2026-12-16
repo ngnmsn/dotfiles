@@ -20,11 +20,17 @@ HyperFrames の決まり(合成・タイムライン・check)は `/hyperframes` 
 
 `photoscene.js` を使うときは `references/photoscene.md` を読む。以下の「使い方」は `phototex.js` のもの。原則・組み込みの約束・確認は両方に当てはまる。
 
+## 屋外の看板・荒野の道は `roadscene.js`
+アメリカの田舎の道・道端のビルボード(空の写真・継ぎ目のあるポスター紙・影・草・アスファルト・望遠のレンズ)は `assets/roadscene.js`。紙・布の `photoscene.js` とは別の部品で、使い方・素材の入手先・直した失敗は `references/roadscene.md`。約 1.0 秒/コマ(1920×1080・48 spp)。
+本物の写真を地面の平面に投影して走らせる(車載カメラ・横の窓)のは `assets/driveplane.js`(前の一本道 `front`・横の窓 `side`)。看板だけを透明で重ねる出力(`roadscene` の `alpha`)と合わせて使う。`references/roadscene.md` の「追加(T010)」。
+
 ## 同梱ファイル
 | ファイル | 使い方 |
 |---|---|
 | `assets/phototex.js` | ライブラリ。プロジェクトの `lib/phototex.js` にコピーして、`index.html` の `<head>` で読み込む |
 | `assets/photoscene.js`・`assets/photoscene-example.html` | 撮影して描くライブラリと、動作確認済みの例 |
+| `assets/roadscene.js`・`roadscene-example.html`・`roadscene-example-config.js` | 荒野の道とビルボード(`references/roadscene.md`) |
+| `assets/driveplane.js`・`driveplane-front-example-config.js`・`driveplane-side-example-config.js`・`driveplane-side-example.html` | 写真を地面の平面に投影して走らせる。前の一本道と横の窓(`references/roadscene.md` の「追加(T010)」) |
 | `assets/scene-template.html` | 場面ファイルのひな形(布の上の手紙 + 横切る光)。`compositions/` にコピーして書き換える |
 | `references/new-material.md` | ここにない素材を足すときに読む。水彩の例つき |
 
