@@ -1,0 +1,34 @@
+<template>
+  <style>
+    @font-face { font-family: "ZenKakuNew"; font-weight: 700; src: url("assets/fonts/ZenKakuGothicNew-Bold.ttf") format("truetype"); }
+    #road { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  </style>
+  <div id="road" data-composition-id="road" data-width="1920" data-height="1080" data-layout-allow-overflow>
+    <div id="road-stage" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000"></div>
+  </div>
+  <script>
+    (function () {
+  const FONT = "ZenKakuNew, sans-serif";
+  const mkCanvas = (stage, id) => { const c = document.createElement("canvas"); c.id = id; c.setAttribute("data-layout-allow-overflow", ""); c.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px"; stage.appendChild(c); return c; };
+  const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+
+  /* ---- 場面1: 一本道。道の写真(p12)+ 路面テクスチャ。時刻 t だけで決まる ---- */
+  const FRONT_TEX = { Photo: "assets/plates/p12-road-mojave-highway.jpg", Asph: "assets/tex/asphalt_02_diff.jpg", Grav: "assets/tex/sandy_gravel_02_diff.jpg", Dirt: "assets/tex/dirt_floor_diff.jpg" };
+  RP.cut("road", "road-stage", async (stage) => {
+    const cv = mkCanvas(stage, "road-r");
+    const dp = await DrivePlane.create(cv, { res: RP.res, mode: "front", clamp: ["Photo"], tex: FRONT_TEX });
+    const V = 22.2;                                                 // 時速 80km
+    const draw = (t) => { const f = Math.round(t * 30), tt = f / 30;
+      dp.draw({ uT: tt, uFrame: f, uSeed: 20270117, uShutter: 1 / 60, uN: RP.spp(20), uV: V, uZ: V * tt, uShk: 1,
+        uH: 1.31, uF: 1700, uLat: 1.75, uK: 1.96, uSun: 1.0, uLine: 0, uBush: 1, uDusk: 0,
+        uVP: [988, 470], uSrcVP: [1976, 1405], uPhotoSize: [3840, 2536], uFlip: 0, uOff: 0 }); };
+    return { draw, canvases: [cv] };
+  }, ["board"]);
+  const tl = gsap.timeline({ paused: true }), s = { t: 0 };
+  tl.to(s, { t: 3, duration: 3, ease: "none", onUpdate: () => RP.show("road", s.t) }, 0);
+  window.__timelines["road"] = tl;
+
+
+    })();
+  </script>
+</template>

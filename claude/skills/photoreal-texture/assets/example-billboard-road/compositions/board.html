@@ -1,0 +1,48 @@
+<template>
+  <style>
+    @font-face { font-family: "ZenKakuNew"; font-weight: 700; src: url("assets/fonts/ZenKakuGothicNew-Bold.ttf") format("truetype"); }
+    #board { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  </style>
+  <div id="board" data-composition-id="board" data-width="1920" data-height="1080" data-layout-allow-overflow>
+    <div id="board-stage" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000"></div>
+  </div>
+  <script>
+    (function () {
+  const FONT = "ZenKakuNew, sans-serif";
+  const mkCanvas = (stage, id) => { const c = document.createElement("canvas"); c.id = id; c.setAttribute("data-layout-allow-overflow", ""); c.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px"; stage.appendChild(c); return c; };
+  const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+
+  /* ---- 場面2: 空を見上げる看板。ポスターの中身(写真・名前・一言)だけ差し替える ---- */
+  const RS_TEX = { dirt: "assets/tex/rs_dirt_floor_diff.jpg", dirtN: "assets/tex/rs_dirt_floor_nor.jpg", gravel: "assets/tex/rs_sandy_gravel_02_diff.jpg", gravelN: "assets/tex/rs_sandy_gravel_02_nor.jpg", mud: "assets/tex/rs_brown_mud_dry_diff.jpg", mudN: "assets/tex/rs_brown_mud_dry_nor.jpg", asphalt: "assets/tex/rs_asphalt_02_diff.jpg", asphaltN: "assets/tex/rs_asphalt_02_nor.jpg" };
+  const LOOK = { sunAz: 235, skyDeg: 165, cloud: 0.02, cloudAmt: 0.6, pole: [0, 0, 0, 0], wire: [9.2, 0.9, 0.012], flags: [0, 0, 1, 0], age: 0.6,
+    band: 0.12, post: [0.13, 0, 1.0], poster: [1, 0.6, 0.45, 1.3], sunColor: [5.6, 5.0, 4.1] };
+  const DEMO = { name: "Sample Name", lines: ["Hello from", "the open road"], photo: "assets/plates/p13-side-laramie-outcrop.jpg" };
+  RP.cut("board", "board-stage", async (stage) => {
+    const cv = mkCanvas(stage, "board-b");
+    const C = [-13, 0, 1.3], D = 28, BZ = 8.2, lat = 16;
+    const dir = norm([lat, 26, 0]), BM = [C[0] + dir[0] * D, C[1] + dir[1] * D, BZ];
+    const yaw = 12 * Math.PI / 180, n0 = norm([C[0] - BM[0], C[1] - BM[1]]);
+    const normal = [n0[0] * Math.cos(yaw) - n0[1] * Math.sin(yaw), n0[0] * Math.sin(yaw) + n0[1] * Math.cos(yaw)];
+    const fovEnd = 2 * Math.atan(540 / (175 * D));
+    const poster = { w: 9.4, h: 4.75, bg: "#eee2c6",
+      photo: { src: DEMO.photo, rect: [0.45, 0.45, 4.4, 3.85], border: 0.1, zoom: 1, cx: 0.5, cy: 0.5 },
+      blocks: [{ text: DEMO.name, x: 5.25, y: 1.75, size: 0.62, font: FONT, weight: 700, color: "#16284f" },
+               { text: DEMO.lines.join("\n"), x: 5.25, y: 2.85, size: 0.48, font: FONT, weight: 700, color: "#b32a2a", lineHeight: 1.3 }],
+      draw: (g, PX, W, H) => { g.fillStyle = "#16284f"; g.fillRect(0, H - 0.3 * PX, W, 0.3 * PX); g.fillStyle = "#b32a2a"; g.fillRect(5.1 * PX, 0.5 * PX, 0.1 * PX, 3.6 * PX); } };
+    const sc = await RoadScene.create(cv, { seed: 20270116, spp: RP.spp(48), res: RP.res, finish: true, tex: RS_TEX, sky: { hdr: "assets/sky/sky-a.json" },
+      board: { center: BM, normal }, poster, look: LOOK });
+    const draw = (t) => { const f = Math.round(t * 30), tt = f / 30, u = Math.min(1, tt / (3 - 1 / 30));
+      const sh = RoadScene.shake(tt, 5, 1);                       // 人が持って撮ったような揺れ(数 px)
+      sc.draw({ time: tt, frame: f, cam: [C[0] + sh.x * 3, C[1], C[2] + sh.z * 3], target: [BM[0] + sh.yaw * 60, BM[1], BM[2] + sh.pitch * 60],
+        move: [0, 0, 0], fov: fovEnd * (1 + 0.03 * (1 - u)), focus: D, aperture: 0.006, roll: sh.roll,
+        sh0: [0.35, -5.2 + 0.16 * tt, 2.3, 0.2], sh1: [0.12, -3.0 + 0.55 * tt, 1.6, 0.16], shadowK: 0.5, ...LOOK }); };
+    return { draw, canvases: [cv] };
+  }, ["road"]);
+  const tl = gsap.timeline({ paused: true }), s = { t: 0 };
+  tl.to(s, { t: 3, duration: 3, ease: "none", onUpdate: () => RP.show("board", s.t) }, 0);
+  window.__timelines["board"] = tl;
+
+
+    })();
+  </script>
+</template>

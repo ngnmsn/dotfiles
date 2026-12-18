@@ -1,6 +1,6 @@
 ---
 name: photoreal-texture
-description: HyperFrames の映像に、画像素材なしで実写のような質感(古紙・手紙・便箋、招待状の厚紙と型押し、リネンなどの布、ボケた光の玉、水彩のにじみ)と、手書き風の文字を WebGL シェーダーで描く。光の当たり方・影・ランプの動き・カメラの揺れまで含む。「実写風」「リアルな質感」「紙の質感」「テクスチャ」「手紙の上に文字」「手書き風」「安っぽい」「チープ」「作り物っぽい」「CG っぽい」「アニメーションのクオリティを上げたい」と言われたとき、また HyperFrames で紙・布・カード・台紙・光の背景を作るときは、CSS のグラデーションや feTurbulence で作り始める前に必ず読む。実写映像や写真そのものの色調整は media-use を使う。
+description: HyperFrames の映像に、画像素材なしで実写のような質感(古紙・手紙・便箋、招待状の厚紙と型押し、リネンなどの布、ボケた光の玉、水彩のにじみ)と手書き風の文字を WebGL シェーダーで描く。さらに、本物の写真(CC0)の景色に看板だけ描く屋外の場面も扱う: 道端のビルボード・標識・ガソリンスタンドの看板・壁の広告、アメリカの田舎の一本道を走る映像、車の横の窓、空を見上げる看板、壁に寄る場面。光の当たり方・影・動きのぶれ・カメラの揺れまで含む。「実写風」「リアルな質感」「紙の質感」「テクスチャ」「手紙の上に文字」「手書き風」「看板」「ビルボード」「標識」「道を走る」「ロードムービー」「安っぽい」「チープ」「作り物っぽい」「CG っぽい」「アニメーションのクオリティを上げたい」と言われたとき、また HyperFrames で紙・布・カード・台紙・光の背景・看板・道を作るときは、CSS のグラデーションや feTurbulence で作り始める前に必ず読む。実写映像や写真そのものの色調整は media-use を使う。
 ---
 
 # 実写風テクスチャ(HyperFrames)
@@ -20,18 +20,32 @@ HyperFrames の決まり(合成・タイムライン・check)は `/hyperframes` 
 
 `photoscene.js` を使うときは `references/photoscene.md` を読む。以下の「使い方」は `phototex.js` のもの。原則・組み込みの約束・確認は両方に当てはまる。
 
-## 屋外の看板・荒野の道は `roadscene.js`
-アメリカの田舎の道・道端のビルボード(空の写真・継ぎ目のあるポスター紙・影・草・アスファルト・望遠のレンズ)は `assets/roadscene.js`。紙・布の `photoscene.js` とは別の部品で、使い方・素材の入手先・直した失敗は `references/roadscene.md`。約 1.0 秒/コマ(1920×1080・48 spp)。
-本物の写真を地面の平面に投影して走らせる(車載カメラ・横の窓)のは `assets/driveplane.js`(前の一本道 `front`・横の窓 `side`)。看板だけを透明で重ねる出力(`roadscene` の `alpha`)と合わせて使う。`references/roadscene.md` の「追加(T010)」。
+## 屋外の看板・道・壁(本物の写真の景色に、看板だけ描く)
+紙・布(`photoscene.js` `phototex.js`)とは別の部品群。**景色は本物の写真(CC0 / パブリックドメイン)、描くのは看板だけ**にすると、描いた景色よりずっと実写に見える。アメリカの田舎の道・道端のビルボード・標識・壁の広告・走る車窓・空を見上げる看板が作れる。
+
+| 作りたい物 | 部品 | 読む |
+|---|---|---|
+| 空を見上げる看板・道端の看板(空の写真 HDRI・紙の継ぎ目・影・草・望遠のレンズ・看板の裏をくぐる・電球の点灯) | `assets/roadscene.js` | `references/roadscene.md` |
+| 道の写真を走らせる(正面の一本道・横の窓)・車から見下ろす地面。看板だけを透明で重ねる(`alpha`) | `assets/driveplane.js` | `references/drive-wall.md` |
+| 壁に寄る(板壁・漆喰・ペンキの広告) | `assets/wallscene.js` | `references/drive-wall.md` |
+| カットが多い映像で WebGL の描き手を共有・確認用に軽く描く・先頭の黒いコマ | `assets/rp.js` `assets/mode.js` `scripts/mode.mjs` `scripts/checkfirst.mjs` | `references/rp-and-preview.md` |
+| 素材(空・地面・壁・道の写真)の入手・縮小・HDRI のタイル化・出典 | `scripts/hdr-tiles.mjs` | `references/sources.md` |
+| 作り物に見えた原因と直し方・写真の顔の色・やめた絵・大きさの測り方 | `scripts/measure.mjs` | `references/realism-lessons.md`(**見た目を決める前に読む**) |
+
+動く見本: `assets/example-billboard-road/`(正面の一本道 + 空を見上げる看板。HyperFrames 0.9.104 で check・snapshot 確認済み)。1 コマ 1〜3 秒かかるので、**確認は `references/rp-and-preview.md` の軽い設定で**し、全編の書き出しは指示があってから。
+看板の中身の絵(種類ごとの 2D の描画)は映像の中身そのものなのでスキルに入れていない。作り方の決まりは `references/drive-wall.md` の末尾。
 
 ## 同梱ファイル
 | ファイル | 使い方 |
 |---|---|
 | `assets/phototex.js` | ライブラリ。プロジェクトの `lib/phototex.js` にコピーして、`index.html` の `<head>` で読み込む |
 | `assets/photoscene.js`・`assets/photoscene-example.html` | 撮影して描くライブラリと、動作確認済みの例 |
-| `assets/roadscene.js`・`roadscene-example.html`・`roadscene-example-config.js` | 荒野の道とビルボード(`references/roadscene.md`) |
-| `assets/driveplane.js`・`driveplane-front-example-config.js`・`driveplane-side-example-config.js`・`driveplane-side-example.html` | 写真を地面の平面に投影して走らせる。前の一本道と横の窓(`references/roadscene.md` の「追加(T010)」) |
+| `assets/roadscene.js`・`assets/driveplane.js`・`assets/wallscene.js` | 屋外の看板・走る写真・壁(`lib/` に**コピー**。シンボリックリンクは書き出しで配信されない) |
+| `assets/rp.js`・`assets/mode.js` | 描き手の共有・画質の切り替え |
+| `assets/example-billboard-road/` | 道 + 看板の見本(`index.html` と `compositions/`)。素材は `references/sources.md` のとおり用意する |
+| `assets/roadscene-example*`・`assets/driveplane-*-example*` | 初期の見本(古い。`example-billboard-road` を先に見る) |
 | `assets/scene-template.html` | 場面ファイルのひな形(布の上の手紙 + 横切る光)。`compositions/` にコピーして書き換える |
+| `scripts/mode.mjs`・`checkfirst.mjs`・`hdr-tiles.mjs`・`measure.mjs` | 画質の切り替え・先頭コマの検査・HDRI のタイル化・看板の大きさの測定 |
 | `references/new-material.md` | ここにない素材を足すときに読む。水彩の例つき |
 
 ## 質感の原則

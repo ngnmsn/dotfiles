@@ -7,9 +7,9 @@ in vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }`;
 const COMMON = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 out vec4 oc;
-uniform vec2 uRes; uniform float uT, uSeed, uFrame, uShutter;
+uniform vec2 uRes; uniform float uPS; uniform float uT, uSeed, uFrame, uShutter;
 uniform int uN;
-const float PI2=6.2831853;
+const float PI2=6.2831853; const float PI=3.14159265;
 uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
 float hf(uint x){ return float(pcg(x))*(1.0/4294967295.0); }
 float h21(ivec2 i){ return hf(uint(i.x+40000)*73856093u ^ uint(i.y+40000)*19349663u ^ uint(uSeed*7919.0)); }
@@ -30,7 +30,8 @@ vec3 texNT(sampler2D s, vec2 uv, vec2 gx, vec2 gy){
 `;
 
 const FRONT = COMMON + `
-uniform float uV, uH, uF, uLat, uK, uSun;
+uniform float uV, uH, uF, uLat, uK, uSun, uZ, uLine, uBush, uSky, uShk, uDusk;
+uniform float uFlip, uOff; // 写真の遠景(山と雲)を左右反転(1)・横へずらす(px)。同じ写真の場面が並んで同じに見えないように
 uniform vec2 uVP, uSrcVP, uPhotoSize;
 uniform sampler2D uPhoto, uAsph, uGrav, uDirt;
 const float SL=3.2;
@@ -51,7 +52,10 @@ Sp getSp(int i,int k){
   s.rx*=pres; return s; }
 vec4 spriteCol(Sp s,float xr,float yh,float Zb){
   vec2 uv=vec2((xr-s.x)/s.rx, yh/s.hh);
-  if(abs(uv.x)>1.3||uv.y<0.||uv.y>1.25) return vec4(0.);
+  float rs1=fract(s.sd*0.137), rs2=fract(s.sd*0.311), rs3=fract(s.sd*0.577);
+  uv.x-=(rs1-0.5)*0.9*uv.y;                                  // 傾き
+  uv.x*=1.0+(rs2-0.5)*0.5*uv.y;                              // 上で広がる・すぼまる
+  if(abs(uv.x)>1.45||uv.y<0.||uv.y>1.3) return vec4(0.);
   float v=uv.y;
   vec2 sc=vec2(s.rx,s.hh);
   float n1=fbm(uv*sc*vec2(3.0,3.0)+s.sd);
@@ -61,7 +65,8 @@ vec4 spriteCol(Sp s,float xr,float yh,float Zb){
   if(s.typ<1.5){
     float w=(0.32+0.68*smoothstep(0.0,0.55,v))*(1.-0.35*smoothstep(0.75,1.1,v));
     float e=abs(uv.x)/w; float top=smoothstep(1.05,0.75,v);
-    float env=(1.-e*e)+ (n1-0.5)*0.9 + (n2-0.5)*0.5;
+    float lobes=sin(uv.x*(2.4+rs2*3.5)+s.sd)*(0.16+0.16*rs3)+sin(uv.x*(6.+rs1*5.)+v*3.+s.sd*2.)*0.08;   // 数個のふくらみ(1本ごとに違う)
+    float env=(1.-e*e)+ (n1-0.5)*1.5 + (n2-0.5)*0.7 + lobes*smoothstep(0.1,0.6,v);
     cov=smoothstep(0.0,0.09,env)*top;
     leaf=smoothstep(0.34,0.60,n2*0.5+n3*0.6+ (1.-v)*0.05);
     cov*=mix(0.12,1.0,leaf);
@@ -77,8 +82,8 @@ vec4 spriteCol(Sp s,float xr,float yh,float Zb){
     if(cov<0.02) return vec4(0.);
   }
   vec3 base;
-  if(s.typ<0.5) base=mix(S(vec3(50,62,26)),S(vec3(98,100,46)),n2);
-  else if(s.typ<1.5) base=mix(S(vec3(88,92,64)),S(vec3(132,130,92)),n2);
+  if(s.typ<0.5) base=mix(mix(S(vec3(50,62,26)),S(vec3(98,100,46)),n2), mix(S(vec3(92,84,44)),S(vec3(128,108,58)),n2), smoothstep(0.55,0.9,rs3));
+  else if(s.typ<1.5) base=mix(mix(S(vec3(88,92,64)),S(vec3(132,130,92)),n2), mix(S(vec3(110,98,66)),S(vec3(150,128,84)),n2), smoothstep(0.4,0.9,rs1));
   else base=mix(S(vec3(138,118,84)),S(vec3(190,168,124)),n2);
   vec2 e2=vec2(uv.x,(v-0.5)/0.6);
   vec3 nr=normalize(vec3(e2.x*0.85, e2.y*0.45+0.35, 0.65));
@@ -102,6 +107,7 @@ vec3 photoAt(vec2 q, vec2 pv, float H, float lat, float tt){
   float dypx=q.y-pv.y; float shift=dypx>0.? lat*dypx/H:0.;
   float shim=1.3*sin(q.x*0.021+tt*3.1)*sin(q.x*0.0073-tt*1.7+1.)*exp(-abs(dypx)/30.);
   vec2 src=uSrcVP+(vec2(q.x+shift, q.y+shim)-pv)*uK;
+  if(uFlip>.5) src.x=2.*uSrcVP.x-src.x; src.x+=uOff;
   return texture(uPhoto, clamp(src/uPhotoSize, vec2(0.001), vec2(0.999))).rgb; }
 
 vec3 asphaltCol(float Xr,float Zw,vec2 gx,vec2 gy,float dyv){
@@ -120,24 +126,36 @@ vec3 asphaltCol(float Xr,float Zw,vec2 gx,vec2 gy,float dyv){
   vec3 c=base*det*tone;
   c+=S(vec3(120,116,110))*pow(clamp(t2/m-1.5,0.,2.),vec3(2.))*0.5*smoothstep(0.05,0.0,dyv-0.05);
   // 横方向の継ぎ目(タールのヘビひび)と中央の縦の継ぎ目
-  float cz=Zw/6.1; float cell=floor(cz); float zo=(hf(uint(cell+9000.))*5.9)+0.3*Xr;
-  float dz=abs(mod(Zw,6.1)-zo); float tar=smoothstep(0.045,0.0,dz)*step(0.45,hf(uint(cell+3000.)))*0.55;
+  float tar=0.;
+  for(int ci=0;ci<2;ci++){ float CL=ci==0?6.1:9.7; float cell=floor(Zw/CL+float(ci)*0.37); float h0=hf(uint(cell+9000.+float(ci)*500.)), h1=hf(uint(cell+3000.+float(ci)*700.)), h2=hf(uint(cell+6000.+float(ci)*900.));
+    float zc=cell*CL+h0*(CL-0.8)+0.4-float(ci)*0.37*CL;
+    float zo=zc+(0.35+0.5*h2)*Xr*(h1<0.5?1.:-1.)+0.22*sin(Xr*(1.3+2.*h2)+cell)+0.10*sin(Xr*5.1+cell*2.);
+    float wd=0.02+0.04*h2; float on=step(ci==0?0.55:0.72,h1)*smoothstep(0.0,0.35,abs(Xr+3.2-6.4*h0))*(0.25+0.45*h2);
+    tar=max(tar,smoothstep(wd,0.0,abs(Zw-zo))*on); }
   float lj=smoothstep(0.07,0.0,abs(Xr-0.22))*0.4+smoothstep(0.06,0.0,abs(Xr+0.22))*0.25;
   c*=1.-clamp(tar+lj,0.,0.8);
   return c; }
 
+// 夕暮れ: 空は上が濃い藍・地平が橙。山と地面は暗く赤みを帯びる(写真の明るさのむらは残す)
+vec3 duskPhoto(vec3 c, float yTop){
+  float l=dot(c,vec3(0.3,0.59,0.11)); float sk=clamp((c.b-c.r)*5.+0.15,0.,1.);
+  vec3 sky=mix(vec3(1.05,0.40,0.17),vec3(0.05,0.06,0.20),pow(clamp(yTop,0.,1.),0.55));
+  vec3 skyc=sky*(0.55+0.75*clamp(l*1.4,0.,1.2))*0.6;
+  vec3 grd=c*vec3(0.30,0.20,0.19);
+  return mix(grd,skyc,sk); }
 vec3 scene(vec2 p, float tt, vec2 jit){
-  float camZ=uV*tt;
-  float H=uH+0.008*sin(PI2*2.1*tt+1.3)+0.004*sin(PI2*5.3*tt+0.4)+0.0025*sin(PI2*11.7*tt+2.2);
-  float pitchPx=1.8*sin(PI2*2.3*tt+0.7)+1.1*sin(PI2*6.1*tt+2.9)+0.5*sin(PI2*13.3*tt+0.2);
-  float yawPx=2.0*sin(PI2*0.7*tt+0.3)+0.8*sin(PI2*3.1*tt+1.9);
-  float roll=0.0012*sin(PI2*1.1*tt+0.5)+0.0006*sin(PI2*4.3*tt+1.1);
-  float lat=uLat+0.10*sin(PI2*0.27*tt+0.9)+0.04*sin(PI2*0.71*tt+2.0);
+  float camZ=uZ+uV*(tt-uT);
+  float H=uH+uShk*(0.008*sin(PI2*2.1*tt+1.3)+0.004*sin(PI2*5.3*tt+0.4)+0.0025*sin(PI2*11.7*tt+2.2));
+  float pitchPx=uShk*(1.8*sin(PI2*2.3*tt+0.7)+1.1*sin(PI2*6.1*tt+2.9)+0.5*sin(PI2*13.3*tt+0.2));
+  float yawPx=uShk*(2.0*sin(PI2*0.7*tt+0.3)+0.8*sin(PI2*3.1*tt+1.9));
+  float roll=uShk*(0.0012*sin(PI2*1.1*tt+0.5)+0.0006*sin(PI2*4.3*tt+1.1));
+  float lat=uLat+uShk*(0.10*sin(PI2*0.27*tt+0.9)+0.04*sin(PI2*0.71*tt+2.0));
   vec2 pv=uVP+vec2(yawPx,pitchPx);
   vec2 c0=uRes*0.5; vec2 d0=p+jit-c0; float cr=cos(roll),sr=sin(roll);
   vec2 q=c0+vec2(cr*d0.x-sr*d0.y, sr*d0.x+cr*d0.y);
   float dxr=(q.x-pv.x)/uF, dyv=(q.y-pv.y)/uF;
   vec3 bd=photoAt(q,pv,H,lat,tt);
+  if(uDusk>0.){ vec3 dk=duskPhoto(bd,(pv.y-q.y)/max(pv.y,1.)); bd=mix(bd,dk,uDusk); }
   if(dyv<=0.0005) return bd;
   float Z=H/dyv; float Xr=lat+dxr*Z; float Zw=camZ+Z;
   float dypx=q.y-pv.y;
@@ -177,6 +195,8 @@ vec3 scene(vec2 p, float tt, vec2 jit){
     float dd=pz<Ld?min(pz,Ld-pz):-min(pz-Ld,P-pz);
     float along=clamp(0.5+dd/max(fz,1e-3),0.,1.);
     float yl=(1.-smoothstep(0.055-fx,0.055+fx,abs(Xr)))*along;
+    if(uLine>.5){ float yw=0.052+0.004*(vnoise(vec2(Zw*0.7,5.))-0.5);
+      yl=max(1.-smoothstep(yw-fx,yw+fx,abs(abs(Xr)-0.19)), 0.)*(0.9+0.1*vnoise(vec2(Zw*3.,1.))); }
     float wear=smoothstep(0.18,0.55,fbm(uvg*vec2(5.,2.5)+4.)*0.8+vnoise(uvg*vec2(23.,9.))*0.35)*0.75+0.25;
     float pit=clamp(dot(asp/(S(vec3(63,57,52))+1e-4),vec3(0.33)),0.3,1.4);
     float paintGrain=smoothstep(0.35,0.95,pit+0.25*(fbm(uvg*40.)-0.5));
@@ -186,7 +206,7 @@ vec3 scene(vec2 p, float tt, vec2 jit){
     g=mix(g,yellow,yl*wear*paintGrain*0.95);
     // 影
     float shd=shadowAt(vec2(Xr,Zw));
-    g*=mix(1.,0.42,shd)*uSun; // 影は暗く(空の色で少し青く)
+    g*=mix(1.,0.42,shd)*uSun*mix(vec3(1.),vec3(0.34,0.24,0.24),uDusk); // 影は暗く(空の色で少し青く)
     g=mix(g,g*vec3(0.85,0.92,1.1),shd*0.5);
     // 路面の空の映り込み(遠いほど白っぽい)
     vec3 sky=S(vec3(190,204,218));
@@ -198,13 +218,13 @@ vec3 scene(vec2 p, float tt, vec2 jit){
     vec4 acc=vec4(0.); float Tr=1.;
     int i0=int(floor((camZ+2.5)/SL)); int i1=int(floor((camZ+Zend)/SL));
     vec3 haze=S(vec3(176,186,196));
-    for(int ii=0;ii<56;ii++){ int i=i0+ii; if(i>i1) break;
+    for(int ii=0;ii<56;ii++){ if(uBush<.5) break; int i=i0+ii; if(i>i1) break;
       for(int k=0;k<NK;k++){ Sp s=getSp(i,k); if(s.rx<=0.) continue;
         float Zb=s.z-camZ; if(Zb<2.5||Zb>Zend) continue;
         float xr=lat+dxr*Zb; if(abs(xr-s.x)>s.rx*1.25) continue;
         float yh=H-dyv*Zb; if(yh<0.||yh>s.hh*1.2) continue;
         vec4 sc=spriteCol(s,xr,yh,Zb);
-        if(sc.a>0.){ vec3 cc=mix(sc.rgb,haze*0.8,smoothstep(60.,170.,Zb)*0.4);
+        if(sc.a>0.){ vec3 cc=mix(sc.rgb,mix(haze*0.8,vec3(0.23,0.085,0.06),uDusk),smoothstep(60.,170.,Zb)*0.4); cc*=mix(vec3(1.),vec3(0.17,0.115,0.12),uDusk);
           acc.rgb+=Tr*sc.a*cc; Tr*=1.-sc.a; } }
       if(Tr<0.04) break; }
     col=mix(bd,g,wb);
@@ -214,16 +234,109 @@ vec3 scene(vec2 p, float tt, vec2 jit){
 }
 
 void main(){
-  vec2 p=gl_FragCoord.xy; p.y=uRes.y-p.y; // 左上原点
+  vec2 p=gl_FragCoord.xy*uPS; p.y=uRes.y-p.y; // 左上原点(論理 1920×1080 の座標)
   vec3 sum=vec3(0.);
   for(int j=0;j<64;j++){ if(j>=uN) break;
     float s=(float(j)+hf(uint(j)*9781u+uint(uFrame)*6271u+uint(p.x)*31u+uint(p.y)*17701u))/float(uN);
     vec2 jit=fract(vec2(0.7548777,0.5698403)*float(j)+vec2(hf(uint(p.x)*7u+uint(p.y)*13u+3u),hf(uint(p.x)*5u+uint(p.y)*11u+9u)))-0.5;
     sum+=scene(p,uT+(s-0.5)*uShutter,jit); }
   vec3 c=sum/float(uN);
-  vec2 rr=(gl_FragCoord.xy/uRes-0.5); c*=1.-0.22*dot(rr,rr)*1.6;
+  vec2 rr=(gl_FragCoord.xy*uPS/uRes-0.5); c*=1.-0.22*dot(rr,rr)*1.6;
   c=pow(max(c,0.),vec3(1./2.2));
   c+=(hf(uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u)-0.5)*0.016;
+  oc=vec4(c,1.);
+}`;
+
+
+const GROUND = COMMON + `
+uniform float uHc, uTh, uF, uV, uKind, uSunK;
+uniform float uSunR, uEdge, uTexS;
+uniform vec3 uL, uTint, uSunCol, uAmb;
+uniform sampler2D uTexA, uTexB;
+// 地面: 車に付けたカメラが横下を見下ろす。X = 進む向き(画面の右)・Y = 車から離れる向き・Z = 上
+vec2 gmap(vec2 p){
+  vec2 d=(p-uRes*0.5)/uF; float u=d.x, v=-d.y; float st=sin(uTh), ct=cos(uTh);
+  float den=max(st-ct*v,0.02); float t=uHc/den; return vec2(t*u, t*(ct+v*st)); }
+// --- 車(影を落とすものだけ)。箱・楕円体との交差 ---
+bool boxHit(vec3 o, vec3 d, vec3 lo, vec3 hi){
+  vec3 inv=1./d; vec3 t0=(lo-o)*inv, t1=(hi-o)*inv; vec3 tn=min(t0,t1), tf=max(t0,t1);
+  float a=max(max(tn.x,tn.y),tn.z), b=min(min(tf.x,tf.y),tf.z); return b>max(a,0.); }
+bool ellHit(vec3 o, vec3 d, vec3 c, vec3 r){
+  vec3 oc=(o-c)/r, dd=d/r; float A=dot(dd,dd), B=dot(oc,dd), C=dot(oc,oc)-1.; float D=B*B-A*C; if(D<0.) return false;
+  float t=(-B-sqrt(D))/A, t2=(-B+sqrt(D))/A; return t2>0.; }
+bool carHit(vec3 o, vec3 d){
+  if(boxHit(o,d,vec3(-2.45,-1.95,0.28),vec3(2.45,-0.15,0.78))) return true;          // 車体の下半分
+  if(boxHit(o,d,vec3(-2.45,-1.92,0.78),vec3(-1.45,-0.18,0.96))) return true;         // トランク
+  if(boxHit(o,d,vec3(1.15,-1.92,0.78),vec3(2.40,-0.18,0.92))) return true;           // ボンネット
+  if(boxHit(o,d,vec3(-1.1,-1.95,0.78),vec3(1.1,-0.15,1.0))) return true;             // ドアの上(幌をたたんだ車)
+  if(boxHit(o,d,vec3(1.04,-1.80,1.0),vec3(1.20,-0.30,1.40))) return true;            // フロントガラスの枠
+  if(boxHit(o,d,vec3(-0.65,-1.05,0.95),vec3(-0.45,-0.30,1.30))) return true;         // シートの背(手前)
+  if(boxHit(o,d,vec3(-0.65,-1.80,0.95),vec3(-0.45,-1.10,1.30))) return true;         // シートの背(奥)
+  if(ellHit(o,d,vec3(-0.30,-0.66,1.12),vec3(0.17,0.24,0.30))) return true;           // 肩(手前)
+  if(ellHit(o,d,vec3(-0.30,-1.44,1.12),vec3(0.17,0.24,0.30))) return true;           // 肩(奥)
+  if(ellHit(o,d,vec3(-0.28,-0.66,1.43),vec3(0.115,0.115,0.135))) return true;        // 頭(手前)
+  if(ellHit(o,d,vec3(-0.28,-1.44,1.43),vec3(0.115,0.115,0.135))) return true;        // 頭(奥)
+  return false; }
+float carShadow(vec2 g, vec2 pix){
+  // 太陽の円盤の中を 16 点で調べる(遠い影ほど縁がぼける)
+  vec3 w=normalize(uL); vec3 a=normalize(cross(w,vec3(0.,0.,1.))), b=cross(w,a);
+  float ang=hf(uint(pix.x)*1973u+uint(pix.y)*9277u+uint(uFrame)*26699u)*PI2; float sum=0.;
+  for(int i=0;i<16;i++){ float r=sqrt((float(i)+0.5)/16.)*uSunR, th=float(i)*2.39996+ang;
+    vec3 dir=normalize(w+(a*cos(th)+b*sin(th))*r); sum+=carHit(vec3(g,0.003),dir)?1.:0.; }
+  return sum/16.; }
+vec3 asph(vec2 uv, vec2 gx, vec2 gy){
+  vec3 t1=texNT(uTexA, uv/uTexS, gx/uTexS, gy/uTexS), t2=texNT(uTexA, uv/(uTexS*0.21)+7.3, gx/(uTexS*0.21), gy/(uTexS*0.21));
+  vec3 m=textureLod(uTexA,vec2(.5),11.).rgb+1e-4;
+  return clamp((t1/m)*0.55+(t2/m)*0.45,0.2,3.0); }
+vec3 groundCol(vec2 gw, vec2 gx, vec2 gy){
+  // gw: 世界の座標(X は走った分を足したもの)
+  vec3 tA=texNT(uTexA, gw/uTexS, gx/uTexS, gy/uTexS);
+  vec3 mA=textureLod(uTexA,vec2(.5),11.).rgb+1e-4;
+  vec3 tB=texNT(uTexB, gw/(uTexS*0.8)+3.1, gx/(uTexS*0.8), gy/(uTexS*0.8));
+  vec3 mB=textureLod(uTexB,vec2(.5),11.).rgb+1e-4;
+  float lo=fbm(gw*vec2(0.35,0.5)+3.), mid=fbm(gw*2.1+9.);
+  if(uKind<0.5){ // 乾いた土: 主の土に砂利の斑
+    vec3 base=S(vec3(148,124,92))*pow(clamp(tA/mA,0.25,2.4),vec3(0.95));
+    vec3 gr=S(vec3(150,136,116))*pow(clamp(tB/mB,0.25,2.4),vec3(1.0));
+    float m=smoothstep(0.45,0.62,lo*0.6+mid*0.5); return mix(base*(0.82+0.4*lo),gr,m*0.55); }
+  if(uKind<1.5){ // 路肩: 舗装(Y が小さい側)→ 砂利。縁は欠けて不ぞろい
+    float edge=uEdge+0.28*(fbm(vec2(gw.x*0.9,2.))-0.5)+0.10*(fbm(vec2(gw.x*5.,7.))-0.5);
+    vec3 as=S(vec3(66,60,56))*pow(asph(gw,gx,gy),vec3(1.1))*(0.8+0.4*lo);
+    vec3 gr=S(vec3(156,142,124))*pow(clamp(tB/mB,0.25,2.4),vec3(1.0))*(0.85+0.3*lo);
+    float roadMask=1.-smoothstep(edge-0.03,edge+0.05,gw.y);
+    float lw=1.-smoothstep(0.045,0.075,abs(gw.y-(edge-0.38)));                       // 白い外側線(かすれる)
+    float wear=smoothstep(0.30,0.62,fbm(gw*vec2(6.,3.))*0.8+vnoise(gw*22.)*0.4);
+    vec3 c=mix(gr,as,roadMask);
+    c=mix(c,S(vec3(214,212,202)),lw*wear*roadMask*0.9);
+    c=mix(c,gr*0.9,smoothstep(edge-0.5,edge,gw.y)*roadMask*0.45*fbm(gw*vec2(3.,1.))); // 縁の砂だまり
+    return c; }
+  // 草: 主の草の写真に、枯れ草の斑と、ところどころの低い茂み
+  vec3 base=S(vec3(120,118,60))*pow(clamp(tA/mA,0.3,2.2),vec3(1.0));
+  float dry=smoothstep(0.40,0.70,lo*0.7+mid*0.35);
+  vec3 c=mix(base*vec3(0.92,1.05,0.8),base*vec3(1.25,1.08,0.7),dry);
+  float tuft=smoothstep(0.62,0.78,fbm(gw*vec2(1.5,1.5)+13.)*0.6+vnoise(gw*9.)*0.5);
+  return mix(c,c*vec3(0.55,0.62,0.4),tuft*0.55); }
+vec3 sceneG(vec2 p, float tt, float shd){
+  vec2 g0=gmap(p), g1=gmap(p+vec2(1.,0.)), g2=gmap(p+vec2(0.,1.));
+  vec2 gx=g1-g0, gy=g2-g0;
+  vec2 gw=vec2(g0.x+uV*tt, g0.y);
+  vec3 alb=groundCol(gw,gx,gy);
+  vec3 L=normalize(uL);
+  float lit=(1.-shd)*L.z;
+  vec3 c=alb*(uSunCol*lit*uSunK+uAmb);
+  return c; }
+void main(){
+  vec2 p=gl_FragCoord.xy*uPS; p.y=uRes.y-p.y;
+  vec2 g=gmap(p);
+  float shd=carShadow(g, gl_FragCoord.xy);
+  vec3 sum=vec3(0.);
+  for(int j=0;j<64;j++){ if(j>=uN) break;
+    float s=(float(j)+hf(uint(j)*9781u+uint(uFrame)*6271u+uint(p.x)*31u+uint(p.y)*17701u))/float(uN);
+    sum+=sceneG(p,uT+(s-0.5)*uShutter,shd); }
+  vec3 c=sum/float(uN)*uTint;
+  vec2 rr=(gl_FragCoord.xy*uPS/uRes-0.5); c*=1.-0.20*dot(rr,rr)*1.6;
+  c=pow(max(c,0.),vec3(1./2.2));
+  c+=(hf(uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u)-0.5)*0.018;
   oc=vec4(c,1.);
 }`;
 
@@ -239,7 +352,7 @@ async function create(canvas, cfg){
   const ext=gl.getExtension('EXT_texture_filter_anisotropic');
   const prog=gl.createProgram();
   gl.attachShader(prog,compile(gl,VS,gl.VERTEX_SHADER));
-  gl.attachShader(prog,compile(gl,cfg.mode==='side'?SIDE:FRONT,gl.FRAGMENT_SHADER));
+  gl.attachShader(prog,compile(gl,cfg.mode==='side'?SIDE:(cfg.mode==='ground'?GROUND:FRONT),gl.FRAGMENT_SHADER));
   gl.bindAttribLocation(prog,0,'a'); gl.linkProgram(prog);
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw new Error('link: '+gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
@@ -264,7 +377,7 @@ async function create(canvas, cfg){
   gl.viewport(0,0,W,Hh);
   return { sizes, draw(st){
     gl.useProgram(prog);
-    gl.uniform2f(U('uRes'),W,Hh);
+    gl.uniform2f(U('uRes'),1920,1080); gl.uniform1f(U('uPS'),1920/W);
     for(const [k,v] of Object.entries(st)){ const l=U(k); if(l===null) continue;
       if(k==='uN') gl.uniform1i(l,v); else if(Array.isArray(v)) (v.length===2?gl.uniform2f(l,...v):gl.uniform3f(l,...v)); else gl.uniform1f(l,v); }
     gl.drawArrays(gl.TRIANGLES,0,3);
@@ -275,7 +388,7 @@ const SIDE = COMMON + `
 uniform sampler2D uPhoto;
 uniform float uMode, uVel, uHor, uF, uH, uK, uSrcHor, uSrcCx, uSeam, uSeamTo, uSun;
 uniform vec2 uPhotoSize, uShake;
-uniform float uRoll, uFgSpeed;
+uniform float uRoll, uFgSpeed, uFgPx, uPxk, uWinFrame, uFgH, uFenceOff, uNoFence; uniform vec3 uTint; // uFenceOff: 杭の位置のずらし / uNoFence=1: 杭なし(場面ごとに杭の並びを変える)
 
 vec3 grab(float sx,float sy,float kx,float ky){
   return textureGrad(uPhoto, vec2(sx,sy)/uPhotoSize, vec2(kx,0.)/uPhotoSize, vec2(0.,ky)/uPhotoSize).rgb; }
@@ -315,33 +428,36 @@ vec3 fgCol(vec2 p,float tt,out float al){
   float y=p.y;
   float t8=tt*7.0;
   float hgt=132.+24.*(vnoise(vec2(t8,1.7))-.5)*2.+14.*(vnoise(vec2(t8*3.1,5.3))-.5)*2.;
-  float tall=smoothstep(.78,.92,vnoise(vec2(tt*2.3,9.1)))*40.;
-  float rag=(fbm(vec2(y*0.03,tt*4.1))-.5)*40.;
-  float edge=1080.-hgt-tall*vnoise(vec2(y*0.02,tt*5.));
-  // 手前の柵の杭(8m・3.2m おき)。高さは看板の文字より下(画面の y 880 まで)
-  float uu=uVel*tt; float pxk=268.; float sp=3.2;
-  float xs=(p.x-960.)/pxk+uu; float kq=floor(xs/sp+0.5); float dxm=xs-kq*sp;
+  float tall=smoothstep(.78,.92,vnoise(vec2(tt*2.3,9.1)))*16.;
+  float xs2=(p.x+uFgPx*tt)*0.0035;                    // 手前の草は、近いので速く横へ流れる(uFgPx px/s)
+  if(uFgH>0.) hgt=uFgH+(hgt-132.)*0.6;
+  // 草の上の縁: 横に流れる低い起伏だけ(斜めの筋は描かない)。縁は大きくぼかして、草の葉先のむらに見せる
+  float rag=(fbm(vec2(xs2*9.,3.1))-.5)*46.+(fbm(vec2(xs2*40.,8.7))-.5)*14.;
+  float edge=1080.-hgt-tall*vnoise(vec2(xs2*12.,tt*0.7+1.));
+  float uu=uVel*tt; float pxk=uPxk>0.?uPxk:268.; float sp=3.2;
+  float xs=(p.x-960.)/pxk+uu+uFenceOff; float kq=floor(xs/sp+0.5); float dxm=xs-kq*sp;
   float postTop=874.+14.*(hf(uint(kq+500.))-.5);
-  float pa=smoothstep(0.06,0.04,abs(dxm))*smoothstep(postTop-5.,postTop+5.,y);
+  float pa=smoothstep(0.06,0.04,abs(dxm))*smoothstep(postTop-5.,postTop+5.,y)*(1.-uNoFence);
   vec3 pcol=S(vec3(52,42,30))*(0.8+0.5*vnoise(vec2(y*0.05,kq)));
-  float a=smoothstep(-70.,60.,y-edge-rag);
-  a*=0.8+0.2*fbm(vec2(y*0.05+tt*3.,2.3));
-  float k=fbm(vec2(y*0.045,tt*3.0+4.));
-  vec3 gc=mix(S(vec3(58,52,20)),S(vec3(150,128,56)),smoothstep(.25,.8,k));
-  gc*=0.85+0.3*fbm(vec2(y*0.09,7.));
-  gc=mix(pcol,gc,a); a=a+(1.-a)*pa;   // 杭は草の後ろ
+  float a=smoothstep(-46.,38.,y-edge-rag);
+  a*=0.86+0.14*fbm(vec2(xs2*30.,2.3));
+  // 色は写真の手前の草そのもの。近いので速く横へ流れ、大きくぼける(葉の一本一本は見えない)
+  float fx=uSrcCx+(p.x+uFgPx*tt*1.0-960.)*uK*0.9;
+  float fy=uSrcHor+uSeamTo+(y-900.)*uK*0.5;
+  vec3 gc=grab(fx,fy,uK*5.,uK*3.)*vec3(0.80,0.78,0.62);
+  gc=mix(pcol,gc,a); a=a+(1.-a)*pa;   // 杭は草の後ろ(草が杭の根もとを隠す)
   // 窓枠: 上と左右だけ(下は草で隠れる)。暗くぼけた縁
   vec2 c=abs(p-vec2(960.,540.)); vec2 hb=vec2(960.-30.,540.-18.); float r=14.;
   if(p.y>540.) c.y=0.;
   vec2 qd=c-(hb-r); float sd=length(max(qd,0.))+min(max(qd.x,qd.y),0.)-r;
-  float fa=smoothstep(-28.,24.,sd)*0.88;
+  float fa=smoothstep(-28.,24.,sd)*0.88*uWinFrame;
   vec3 fc=S(vec3(14,14,15));
   al=fa+(1.-fa)*a;
   return (fc*fa+gc*a*(1.-fa))/max(al,1e-3);
 }
 
 void main(){
-  vec2 p=gl_FragCoord.xy; p.y=uRes.y-p.y;
+  vec2 p=gl_FragCoord.xy*uPS; p.y=uRes.y-p.y;
   vec2 c0=uRes*0.5;
   if(uMode>0.5){
     vec3 sum=vec3(0.); float asum=0.;
@@ -361,8 +477,8 @@ void main(){
     float dyq=max(q.y-uHor,0.); q.y+=jit.y*(0.4+dyq*0.05)+ (hf(uint(j)*131u+uint(p.x)*7u+uint(p.y)*29u)-0.5)*dyq*0.16;
     sum+=bg(q,tt); }
   vec3 c=sum/float(uN);
-  c*=uSun;
-  vec2 rr=(gl_FragCoord.xy/uRes-0.5); c*=1.-0.18*dot(rr,rr)*1.6;
+  c*=uSun*uTint;
+  vec2 rr=(gl_FragCoord.xy*uPS/uRes-0.5); c*=1.-0.18*dot(rr,rr)*1.6;
   c=pow(max(c,0.),vec3(1./2.2));
   c+=(hf(uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u)-0.5)*0.016;
   oc=vec4(c,1.);

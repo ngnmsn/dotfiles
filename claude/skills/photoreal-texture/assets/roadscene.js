@@ -10,7 +10,11 @@
   const TRACE = `#version 300 es
 precision highp float; precision highp int;
 in vec2 vUv; out vec4 o;
-uniform sampler2D tSky,tPost,tD0,tN0,tD1,tN1,tD2,tN2,tAs,tAsN;
+uniform sampler2D tSky,tPost,tD0,tN0,tD1,tN1,tD2,tN2,tAs,tAsN,tEmit,tSkyA,tSkyB,tSkyC;
+uniform vec4 uCropA,uCropB,uCropC; // 空の高解像度タイル(u0 v0 du dv。du=0 なら無し)
+uniform vec3 uFrameCol,uPostCol; // 外枠・支柱の塗りの色(負なら既定)
+uniform float uShape,uPostY,uEmitK,uPostTop; // uShape=1: 薄い切り抜きの板(ポスターの alpha=0 の所は板がない) uPostY: 支柱の奥行き uEmitK: 光る電球の強さ
+uniform vec2 uPG; // ポスターの光沢(反射の強さ, つや)。負なら既定
 uniform vec2 uRes; uniform int uFrom,uCount,uSpp; uniform uint uSeedI;
 uniform vec3 uCam,uMove,uTarget; uniform float uFov,uFocus,uAperture,uRoll,uTime;
 uniform vec3 uSun,uSunCol,uBounce,uHaze; uniform float uSunSize,uSkyYaw,uSkyGain,uCloud,uCloudAmt,uSkyMax,uSkyView;
@@ -19,8 +23,11 @@ uniform float uWear,uFade,uDust,uAsTile,uTexM; uniform vec3 uPaper;
 uniform vec4 uP; // ポスター: x=強さ(印刷の濃さ) y=継ぎ目の段差 z=しわ w=汚れ
 uniform vec4 uFlags; // x=通路と手すり(1 あり) y=照明の腕(1 あり) z=支柱(0 鉄 1 木) w=破れ・めくれ(0〜1)
 uniform vec4 uSh0,uSh1; // 板に動いて落ちる影。Sh0=電線(角度 位置m 線の間隔m 濃さ) Sh1=雲のふち(角度 位置m ぼかしm 濃さ)
-uniform float uAlpha,uShadowK;uniform vec3 uPost; // 低い看板用の支柱: x=半径(0 なら既定 .30) y=基礎の円板と筋かい(1 あり) z=板の端から支柱までの距離(0 なら既定 1.9)
+uniform float uAlpha,uShadowK;uniform vec3 uPost; // post.x<0 なら支柱なし(門型の標識) / 低い看板用の支柱: x=半径(0 なら既定 .30) y=基礎の円板と筋かい(1 あり) z=板の端から支柱までの距離(0 なら既定 1.9)
+uniform vec4 uSm0,uSm1,uSm2; // 継ぎ目の位置(ポスターの m。使わない所は 99)
 uniform vec4 uPR0,uPR1; // 汚れ・日焼けを弱める範囲(ポスターの m: x,y,w,h)。写真の所
+uniform vec4 uPH; // 写真の枠(ポスターの m: x,y,w,h)。0 なら写真なし
+float photoMaskM(vec2 m){if(uPH.z<=0.)return 0.;vec2 a=abs(m-vec2(uPH.x+uPH.z*.5,uPH.y+uPH.w*.5))-vec2(uPH.z,uPH.w)*.5;return smoothstep(.05,-.02,max(a.x,a.y));}   // 写真の部分(1)とそれ以外(0)
 const float PI=3.14159265;
 uint st;
 float rnd(){st=st*747796405u+2891336453u;uint w=((st>>((st>>28u)+4u))^st)*277803737u;return float((w>>22u)^w)/4294967296.;}
@@ -43,11 +50,20 @@ vec3 envRaw(vec3 d,float lod){
 vec3 env(vec3 d,float lod){ // 地平より下は照り返しの色
   if(d.z<0.){float k=smoothstep(0.,-.25,d.z);return mix(envRaw(vec3(d.xy,.004),lod),uBounce,k);}
   return envRaw(d,lod);}
+float tileW(vec4 c,vec2 uv,out vec2 t){ // タイルの中の位置 t(0..1)と、ふちからの重み
+  t=vec2(-1.);if(c.z<=0.)return 0.;
+  float tx=fract(uv.x-c.x)/c.z,ty=(uv.y-c.y)/c.w;
+  if(tx<0.||tx>1.||ty<0.||ty>1.)return 0.;
+  t=vec2(tx,ty);return smoothstep(0.,28.,min(min(tx,1.-tx)*c.z*8192.,min(ty,1.-ty)*c.w*4096.));}
 vec3 envView(vec3 d){ // カメラに映る空: HDRI は拡大するとぼやけるので、雲のふちを乱し細部を足す
   float az=atan(d.x,d.y);vec2 uv=vec2(fract(az/(2.*PI)+uSkyYaw),clamp(.5-asin(clamp(d.z,-1.,1.))/PI,.001,.999));
   vec2 f=uv*vec2(1400.,700.);
   vec2 wp=(vec2(fbm3(f),fbm3(f+7.3))-.5)*.0022;
-  vec3 c=min(textureLod(tSky,uv+wp,0.).rgb*uSkyGain,vec3(uSkyMax));
+  vec3 c0=textureLod(tSky,uv+wp,0.).rgb;vec2 tt;
+  float wA=tileW(uCropA,uv+wp,tt);if(wA>0.)c0=mix(c0,textureLod(tSkyA,tt,0.).rgb,wA);
+  float wB=tileW(uCropB,uv+wp,tt);if(wB>0.)c0=mix(c0,textureLod(tSkyB,tt,0.).rgb,wB);
+  float wC=tileW(uCropC,uv+wp,tt);if(wC>0.)c0=mix(c0,textureLod(tSkyC,tt,0.).rgb,wC);
+  vec3 c=min(c0*uSkyGain,vec3(uSkyMax));
   float lc=dot(c,vec3(.3,.59,.11)),cl=smoothstep(.45,1.3,lc);
   float dt=fbm(uv*vec2(3600.,1800.))-.5;c*=1.+cl*dt*.42;
   float l2=dot(c,vec3(.3,.59,.11));c=mix(vec3(l2),c,1.+1.1*(1.-cl));c=mix(c*vec3(.80,.94,1.22),c,cl);
@@ -124,14 +140,14 @@ bool boxHit(vec3 ro,vec3 rd,vec3 lo,vec3 hi,out float tn,out float tf,out int ax
 vec3 toL(vec3 p){vec3 q=p-uBC;return vec3(dot(q,uBR),dot(q,uBN),q.z);}
 vec3 toLd(vec3 d){return vec3(dot(d,uBR),dot(d,uBN),d.z);}
 vec3 fromLd(vec3 d){return uBR*d.x+uBN*d.y+vec3(0,0,d.z);}
-uniform float uBandU;
+uniform float uBandU,uFin; // uFin: 看板の仕上げ(ボルト・はげ・へこみ・金具)を使う
 #define BAND (uBandU>0.?uBandU:.20)
 const float FR=.13,DEP=.40;
 // 部品(局所): 支柱 筋かい 照明の腕
 const int NCAP=15;
 void capDef(int i,out vec3 a,out vec3 b,out float r){
   float px=uBS.x*.5,pz=uBS.y*.5,gz=-uBC.z,pl=px-(uPost.z>0.?uPost.z:1.9);
-  if(i<2){float s=i==0?-1.:1.;a=vec3(s*pl,-.62,gz);b=vec3(s*pl,-.62,-pz+.1);r=uPost.x>0.?uPost.x:.30;}
+  if(i<2){float s=i==0?-1.:1.;a=vec3(s*pl,uPostY,gz);b=vec3(s*pl,uPostY,uShape>.5?uPostTop:-pz+.1);r=uPost.x>0.?uPost.x:.30;}
   else if(i==2){a=vec3(-pl,-.62,gz+2.3);b=vec3(pl,-.62,gz+2.3);r=.09;}
   else if(i==3){a=vec3(-pl,-.62,gz+.5);b=vec3(pl,-.62,gz+3.9);r=.06;}
   else if(i==4){a=vec3(pl,-.62,gz+.5);b=vec3(-pl,-.62,gz+3.9);r=.06;}
@@ -157,10 +173,30 @@ float poles(vec3 ro,vec3 rd,float tmax,out vec3 n){
   float best=-1.;n=vec3(0,0,1);
   if(uPole.w<.5)return -1.;
   for(int i=0;i<4;i++){if(float(i)>=uPole.w)break;vec3 c=vec3(uPole.x,uPole.y+uPole.z*float(i),0.);
-    float t=capsule(ro,rd,c,c+vec3(0,0,9.6),.17);if(t>0.&&t<tmax&&(best<0.||t<best)){best=t;n=capN(ro+rd*t,c,c+vec3(0,0,9.6));}
-    t=capsule(ro,rd,c+vec3(-1.15,0,8.9),c+vec3(1.15,0,8.9),.055);if(t>0.&&t<tmax&&(best<0.||t<best)){best=t;n=capN(ro+rd*t,c+vec3(-1.15,0,8.9),c+vec3(1.15,0,8.9));}}
+    float t=capsule(ro,rd,c,c+vec3(0,0,9.6),.23);if(t>0.&&t<tmax&&(best<0.||t<best)){best=t;n=capN(ro+rd*t,c,c+vec3(0,0,9.6));}
+    t=capsule(ro,rd,c+vec3(-1.15,0,8.9),c+vec3(1.15,0,8.9),.085);if(t>0.&&t<tmax&&(best<0.||t<best)){best=t;n=capN(ro+rd*t,c+vec3(-1.15,0,8.9),c+vec3(1.15,0,8.9));}
+    t=capsule(ro,rd,c+vec3(-.85,0,8.15),c+vec3(.85,0,8.15),.07);if(t>0.&&t<tmax&&(best<0.||t<best)){best=t;n=capN(ro+rd*t,c+vec3(-.85,0,8.15),c+vec3(.85,0,8.15));}   // 下の横木
+    for(int j=0;j<2;j++){float sx=j==0?-.62:.62;t=capsule(ro,rd,c+vec3(sx*1.3,0,7.55),c+vec3(sx*.28,0,8.15),.04);if(t>0.&&t<tmax&&(best<0.||t<best)){best=t;n=capN(ro+rd*t,c+vec3(sx*1.3,0,7.55),c+vec3(sx*.28,0,8.15));}}   // 斜めの腕木
+    t=capsule(ro,rd,c+vec3(0,0,9.6),c+vec3(0,0,9.95),.05);if(t>0.&&t<tmax&&(best<0.||t<best)){best=t;n=capN(ro+rd*t,c+vec3(0,0,9.6),c+vec3(0,0,9.95));}}   // 先の細い金具
   return best;}
 
+/* ---- 板の裏の骨組み(uBack>.5): 横桁・縦の補強・筋かい。局所座標 */
+uniform float uBack;
+bool backHit(vec3 lo,vec3 ld,float tmax,out float tb,out vec3 nb){
+  tb=1e9;nb=vec3(0,1,0);if(uBack<.5)return false;
+  float px=uBS.x*.5,pz=uBS.y*.5;float tn,tf;int ax;
+  for(int i=0;i<3;i++){float zc=(float(i)-1.)*pz*.64;
+    if(boxHit(lo,ld,vec3(-px,-DEP-.34,zc-.11),vec3(px,-DEP,zc+.11),tn,tf,ax)&&tn>0.&&tn<min(tb,tmax)){tb=tn;nb=ax==0?vec3(-sign(ld.x),0,0):(ax==1?vec3(0,-sign(ld.y),0):vec3(0,0,-sign(ld.z)));}}
+  for(int i=0;i<7;i++){float xc=-px+(float(i)+.5)*(2.*px/7.);
+    if(boxHit(lo,ld,vec3(xc-.055,-DEP-.2,-pz),vec3(xc+.055,-DEP,pz),tn,tf,ax)&&tn>0.&&tn<min(tb,tmax)){tb=tn;nb=ax==0?vec3(-sign(ld.x),0,0):(ax==1?vec3(0,-sign(ld.y),0):vec3(0,0,-sign(ld.z)));}}
+  for(int i=0;i<2;i++){float s=i==0?1.:-1.;vec3 a=vec3(-s*px*.82,-DEP-.2,-pz*.64),b=vec3(s*px*.5,-DEP-.2,pz*.64);
+    float t=capsule(lo,ld,a,b,.045);if(t>0.&&t<min(tb,tmax)){tb=t;nb=capN(lo+ld*t,a,b);}}
+  return tb<1e8;}
+// 薄い切り抜きの板(uShape=1)。ポスター面(y=0)の、alpha の立っている所だけが板
+bool plateHit(vec3 lo,vec3 ld,float tmax,out float t,out vec2 m){
+  t=0.;m=vec2(0);if(abs(ld.y)<1e-6)return false;t=-lo.y/ld.y;if(t<=.0005||t>=tmax)return false;
+  vec3 q=lo+ld*t;float px=uBS.x*.5,pz=uBS.y*.5;if(abs(q.x)>=px||abs(q.z)>=pz)return false;
+  m=vec2(q.x+px,pz-q.z);if(textureLod(tPost,m/uBS,0.).a<.5)return false;return true;}
 /* 当たり: id 1=地面 2=ポスター 3=鉄 4=電柱 5=格子(通路) */
 struct Hit{float t;int id;vec3 p,n;vec2 m;float a;};
 // 遮るものがあるか(影・空の遮蔽用)。skipPoster: ポスター面の点から出るとき
@@ -173,10 +209,13 @@ bool blocked(vec3 ro,vec3 rd,float tmax,int self){
   vec3 lo=toL(ro),ld=toLd(rd);
   if(dot(ro-uBC,ro-uBC)>1600.&&dot(rd,uBC-ro)<0.)return false;
   float px=uBS.x*.5,pz=uBS.y*.5;
+  if(uShape>.5){if(self!=2){float tp;vec2 mp;if(plateHit(lo,ld,tmax,tp,mp))return true;}}
+  else{
   if(self!=2&&self!=6){float tn,tf;int ax;if(boxHit(lo,ld,vec3(-px-BAND,-DEP,-pz-BAND),vec3(px+BAND,FR,pz+BAND),tn,tf,ax)&&tn>.002&&tn<tmax)return true;}
   if(self==2){ // ポスター面から出る光: 外枠のふちで遮られる
-    if(ld.y>0.){float tt=FR/ld.y;vec3 q=lo+ld*tt;if(tt<tmax&&(abs(q.x)>px||abs(q.z)>pz))return true;}}
-  for(int i=0;i<NCAP;i++){if(uPost.x>0.&&uPost.y<.5&&(i>12||(i>1&&i<5)))continue;if(self==3&&(i<5||i>12))continue;if(uFlags.y<.5&&i>4&&i<13)continue;vec3 a,b;float r;capDef(i,a,b,r);
+    if(ld.y>0.){float tt=FR/ld.y;vec3 q=lo+ld*tt;if(tt<tmax&&(abs(q.x)>px||abs(q.z)>pz))return true;}}}
+  if(uBack>.5&&self!=2){float tbb;vec3 nbb;if(backHit(lo,ld,tmax,tbb,nbb)&&tbb>.002)return true;}
+  for(int i=0;i<NCAP;i++){if(uPost.x<0.&&(i<5||i>12))continue;if(uPost.x>0.&&uPost.y<.5&&(i>12||(i>1&&i<5)))continue;if(self==3&&(i<5||i>12))continue;if(uFlags.y<.5&&i>4&&i<13)continue;vec3 a,b;float r;capDef(i,a,b,r);
     t=capsule(lo,ld,a,b,r);if(t>.002&&t<tmax)return true;}
   return false;}
 float cloudMask(vec3 p,vec3 l){
@@ -272,8 +311,8 @@ void ground(vec3 p,float t,float foot,vec3 rd,out vec3 alb,out vec3 n,out float 
 }
 
 /* ---- ポスター(紙に印刷されたもの) */
-float seamX(int i,float y){float W=uBS.x;float f=float(i);
-  return W*f/12.+.30*(h21(vec2(f,uSeed.x))-.5)+.006*sin(y*3.3+f*2.1)+.004*(y/uBS.y-.5)*(h21(vec2(f,9.))-.5)*4.;}
+float seamX(int i,float y){float f=float(i);float x=i<5?uSm0[i-1]:(i<9?uSm1[i-5]:uSm2[i-9]);
+  return x>90.?99.:x+.004*sin(y*3.3+f*2.1)+.003*(y/uBS.y-.5)*(h21(vec2(f,9.))-.5)*4.;}
 vec3 underLayer(vec2 m,float seed){ // 破れた下から見える古いポスター
   float b=fbm3(m*vec2(.9,1.3)+seed);vec3 c=mix(vec3(.58,.68,.74),vec3(.83,.80,.70),smoothstep(.35,.6,b));
   c=mix(c,vec3(.55,.18,.14),smoothstep(.62,.7,fbm3(m*.6+seed+4.))*.6);
@@ -286,13 +325,15 @@ void poster(vec2 m,float foot,out vec3 alb,out vec3 pn,out float spec,out float 
   for(int i=1;i<12;i++){float d=m.x-seamX(i,m.y);if(d>0.)id=i;if(abs(d)<abs(dmin)){dmin=d;}}
   float fid=float(id);float hs=h21(vec2(fid,31.)),hs2=h21(vec2(fid,57.)),hs3=h21(vec2(fid,83.));
   // 貼り合わせのずれ
-  vec2 off=(vec2(hs,hs2)-.5)*vec2(.030,.024)*uP.y*2.;
-  float skew=(hs3-.5)*.004*uP.y;
+  vec2 pq0p=abs(m-vec2(uPR0.x+uPR0.z*.5,uPR0.y+uPR0.w*.5))-vec2(uPR0.z,uPR0.w)*.5,pq1p=abs(m-vec2(uPR1.x+uPR1.z*.5,uPR1.y+uPR1.w*.5))-vec2(uPR1.z,uPR1.w)*.5;
+  float protP=max(uPR0.z>0.?smoothstep(.30,.0,max(pq0p.x,pq0p.y)):0.,uPR1.z>0.?smoothstep(.30,.0,max(pq1p.x,pq1p.y)):0.);
+  vec2 off=(vec2(hs,hs2)-.5)*vec2(.030,.024)*uP.y*2.*(1.-protP);
+  float skew=(hs3-.5)*.004*uP.y*(1.-protP);
   vec2 mm=m+off+vec2(skew*(m.y-H*.5),0.);
   float lodP=max(log2(max(foot*341.,1e-4)),0.)+.55;
   vec2 pu=mm/vec2(W,H);float rg=.00045*(.5+hs2);
   vec3 pc=lin(vec3(textureLod(tPost,pu+vec2(rg,0.),lodP).r,textureLod(tPost,pu,lodP).g,textureLod(tPost,pu-vec2(rg,rg*.6),lodP).b));   // 版ずれ
-  pc=mix(pc,vec3(dot(pc,vec3(.33))),.16);
+  pc=mix(pc,vec3(dot(pc,vec3(.33))),.16*(1.-photoMaskM(m)));   // 写真の色は薄めない
   // 紙への印刷: 白は紙の白、黒はインクの黒
   vec3 pap=uPaper*(.93+.1*hs)*vec3(1.,1.,1.-.05*hs2);
   alb=pap*(.032+.78*pc);
@@ -343,22 +384,73 @@ void poster(vec2 m,float foot,out vec3 alb,out vec3 pn,out float spec,out float 
   float md=min(min(m.x,W-m.x),min(m.y,H-m.y));
   edgeAO=1.-.26*exp(-md/.25);
   spec=.045+.03*gn(m*3.);
+  { // 写真の部分: 日なたの印刷物として、色(彩度)と明るさを保つ。紙の黄ばみ・光で白く飛ぶのを抑える
+    float pk=photoMaskM(m);float lp=dot(alb,vec3(.3,.59,.11));
+    alb=mix(vec3(lp),alb,1.+.25*pk);alb*=1.-.10*pk;}
   alb=clamp(alb,0.,.92);
 }
 
+float pz0(){return uBS.y*.5;}
+/* ---- 外枠の仕上げ: 角のボルト・塗装のはげ・小さなへこみ(局所座標 lp。前面の帯 |x|>px か |z|>pz) */
+float boltD(vec3 lp){ // いちばん近いボルトまでの距離(m)。帯の中心線に、ふぞろいな間隔で並べる
+  float px=uBS.x*.5,pz=uBS.y*.5,bc=BAND*.5;vec2 q=lp.xz;
+  bool horiz=abs(q.y)-pz>abs(q.x)-px; // 上下の帯
+  float a=horiz?q.x:q.y,half_=horiz?px:pz,fixd=horiz?sign(q.y)*(pz+bc):sign(q.x)*(px+bc);
+  float sp=.86,k=floor((a+half_)/sp+.5);float d=9.;
+  for(int j=-1;j<=1;j++){float kk=k+float(j);float c=-half_+kk*sp+(h21(vec2(kk,horiz?3.:5.)+uSeed)-.5)*.12;
+    vec2 cp=horiz?vec2(c,fixd):vec2(fixd,c);if(abs(c)<=half_+.01)d=min(d,length(q-cp));}
+  return d;}
+float dentH(vec2 q){ // へこみ(ごく浅い)。0.55m の格子に 1つあるかないか
+  vec2 c=floor(q/.55);float s=0.;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 cc=c+vec2(i,j);vec2 r=h22(cc+uSeed*3.);if(r.x<.42)continue;
+    vec2 ctr=(cc+.15+.7*h22(cc+9.))*.55;float rad=.025+.05*r.y;vec2 d=q-ctr;s-=exp(-dot(d,d)/(rad*rad))*(.4+.6*h21(cc+4.))*.020;}
+  return s;}
+vec3 frameFinish(vec3 c,vec3 lp,out float chipOut){
+  float px=uBS.x*.5,pz=uBS.y*.5,bnd=BAND;
+  // 縁までの距離(外へ向かって) — 外の縁と、板に接する内の縁
+  float dx=abs(lp.x)-px,dz=abs(lp.z)-pz;float din=min(max(dx,dz),bnd); // 内の縁からの距離(帯の中で 0..BAND)
+  float dout=bnd-max(dx,dz);dout=clamp(dout,0.,bnd);
+  float edge=min(dout,din);
+  // 塗装のはげ: 縁と角に集まり、帯の途中にも小さく
+  float cn=fbm(lp.xz*vec2(4.5,4.5)+uSeed.x*5.)*.55+fbm3(lp.xz*26.+3.)*.45;
+  float en=smoothstep(.018,.0,edge);                                  // 縁のごく近く
+  float chip=smoothstep(.66,.74,cn+.20*en+.08*uP.w*(.5+.5*fbm3(lp.xz*.9)));
+  chip=min(1.,chip*(.25+.75*en)*(.5+.7*uWear)*1.15);
+  float rustM=smoothstep(.40,.72,fbm3(lp.xz*13.+11.));
+  vec3 bare=mix(vec3(.30,.31,.31),vec3(.34,.15,.06),rustM);
+  c=mix(c,bare*(.6+.8*fbm3(lp.xz*60.)),chip*.9);
+  // 縁の塗装は少し明るく擦れる
+  c*=1.+.35*smoothstep(.012,.0,edge)*(1.-chip);
+  // ボルト
+  float d=boltD(lp);
+  float head=smoothstep(.034,.028,d);float ring=smoothstep(.058,.034,d)*(1.-head);
+  c*=1.-.45*ring;c=mix(c,vec3(.22,.215,.20)*(.8+.5*fbm3(lp.xz*90.)),head);
+  c=mix(c,vec3(.30,.13,.05),head*.5*smoothstep(.5,.8,fbm3(lp.xz*20.+d*30.)));
+  // ボルトからの錆びだれ(下へ)
+  chipOut=chip;return c;}
 /* ---- 鉄 */
 vec3 steelAlb(vec3 lp,int kind,vec3 p,vec3 nw){
-  vec3 c=kind==1?vec3(.13,.15,.14):kind==2?vec3(.20,.205,.20):kind==4?vec3(.045,.05,.055):vec3(.22,.23,.22); // 1 外枠 2 支柱 3 腕
+  vec3 c=kind==5?vec3(.19,.20,.20):kind==1?(uFrameCol.x>=0.?uFrameCol:vec3(.13,.15,.14)):kind==2?(uPostCol.x>=0.?uPostCol:vec3(.20,.205,.20)):kind==4?vec3(.045,.05,.055):vec3(.22,.23,.22); // 1 外枠 2 支柱 3 腕
   float n=fbm3(vec2(lp.x*1.1+lp.y*3.,lp.z*.6));c*=.8+.45*n;
-  if(kind==1){c*=.62+.7*fbm3(vec2(lp.x*9.+lp.y*5.,lp.z*.35));c=mix(c,c*vec3(.55,.5,.45),smoothstep(.55,.8,fbm3(vec2(lp.x*3.,lp.z*.2)+7.))*.6);} // 外枠: 汚れの筋・色むら
+  if(kind==1){c*=.62+.7*fbm3(vec2(lp.x*9.+lp.y*5.,lp.z*.35));c=mix(c,c*vec3(.55,.5,.45),smoothstep(.55,.8,fbm3(vec2(lp.x*3.,lp.z*.2)+7.))*.6); // 外枠: 汚れの筋・色むら
+    if(uFin>.5&&lp.y>.05){float co;c=frameFinish(c,lp,co);}}
+  if(kind==5){c*=.6+.8*fbm3(vec2(lp.x*5.+lp.y*3.,lp.z*.5));float dr=smoothstep(.45,.8,fbm3(vec2(lp.x*14.,lp.z*.25)+lp.y*3.))*smoothstep(-pz0(),pz0(),lp.z);
+    c=mix(c,vec3(.32,.15,.07),dr*.55*(.4+.6*uP.w));c=mix(c,c*vec3(1.6,1.5,1.4)+.03,smoothstep(.68,.85,fbm3(lp.xz*3.+8.))*.35);
+    float rv=smoothstep(.022,.015,length(vec2(fract(lp.x/.42+.5)-.5,fract(lp.z/.42+.5)-.5)*.42));c=mix(c,c*.5,rv*step(.55,h21(floor(vec2(lp.x/.42+.5,lp.z/.42+.5))+uSeed)));}
   float rust=smoothstep(.55,.78,fbm3(vec2(lp.x*2.2,lp.z*1.3)+lp.y*4.))*uP.w;
   c=mix(c,vec3(.30,.14,.06),rust*.55);
   float ch=smoothstep(.45,.75,fbm3(p.xy*.9+p.z*.4));c=mix(c,c*1.7+.05,ch*.25);
   if(kind==2&&uFlags.z>.5){float an=atan(nw.x,nw.y);float g1=fbm3(vec2(an*7.+lp.x*.3,lp.z*.55)),g2=fbm3(vec2(an*46.,lp.z*.10+3.)),g3=gn(vec2(an*120.,lp.z*.05));
-    vec3 w=mix(vec3(.15,.10,.065),vec3(.26,.22,.18),smoothstep(.3,.8,g1)*.8);w*=.62+.7*g2;w*=.78+.3*smoothstep(.2,.8,fbm3(vec2(an*2.,lp.z*.08)));                  // 木: 灰色に焼けた所と、黒ずんだ所
+    vec3 w=mix(vec3(.15,.10,.065),vec3(.26,.22,.18),smoothstep(.3,.8,g1)*.8)*(uFin>.5?1.7:1.);w*=.62+.7*g2;w*=.78+.3*smoothstep(.2,.8,fbm3(vec2(an*2.,lp.z*.08)));                  // 木: 灰色に焼けた所と、黒ずんだ所
     float crk=smoothstep(.07,.0,abs(fract(an*2.1+g1*.7+lp.z*.03)-.5)-.34)*smoothstep(.4,.7,g2);w*=1.-.55*crk;w*=.92+.16*g3;
     float bz=smoothstep(.0,2.2,lp.z+uBC.z);w=mix(w*vec3(.55,.5,.45),w,bz);
-    float pzz=uBS.y*.5;float bd=smoothstep(.08,.04,abs(lp.z+pzz+.55))+smoothstep(.08,.04,abs(lp.z+pzz+1.5));w=mix(w,vec3(.10,.085,.07)*(.6+.8*g2)+vec3(.12,.05,.02)*smoothstep(.5,.8,g1),bd*.9);return w;}   // 鉄の帯
+    float pzz=uBS.y*.5;float bd=smoothstep(.10,.07,abs(lp.z+pzz+.17))+smoothstep(.10,.07,abs(lp.z+pzz+1.0));w=mix(w,vec3(.10,.085,.07)*(.6+.8*g2)+vec3(.12,.05,.02)*smoothstep(.5,.8,g1),bd*.9);
+    if(uFin>.5){float rr=uPost.x>0.?uPost.x:.30;float an2=an*rr;
+      for(int bi=0;bi<2;bi++){float bz=lp.z+pzz+(bi==0?.17:1.0);
+        for(int bj=-1;bj<=1;bj++){float bx=float(bj)*.15+(h21(vec2(float(bj),float(bi))+uSeed)-.5)*.03;vec2 dd=vec2(an2-bx,bz);float d=length(dd);
+          w*=1.-.4*smoothstep(.05,.03,d)*(1.-smoothstep(.03,.026,d));w=mix(w,vec3(.20,.19,.18)*(.8+.4*g2),smoothstep(.03,.024,d));
+          float dr=smoothstep(.028,.0,abs(an2-bx))*smoothstep(.0,-.5,bz)*step(bz,0.)*(.4+.6*fbm3(vec2(bx*9.,bz*4.+float(bi))));w=mix(w,w*vec3(.5,.34,.25),dr*.55);}}}
+    return w;}   // 鉄の帯
   if(kind==2){float an=atan(nw.x,nw.y);float stk=fbm3(vec2(an*5.,lp.z*.22));c*=.70+.7*stk;
     c=mix(c,c*2.0+.04,smoothstep(.62,.8,fbm3(vec2(an*2.,lp.z*.35)+4.))*.5);                // 塗装のはげ・色あせ
     float seamL=smoothstep(.02,.0,abs(an-1.2));c*=1.-.45*seamL;                                   // 縦の溶接線
@@ -381,7 +473,8 @@ bool scene(vec3 ro,vec3 rd,float tgr,out Hit h){
   vec3 lo=toL(ro),ld=toLd(rd);float px=uBS.x*.5,pz=uBS.y*.5;
   bool near=dot(ro-uBC,ro-uBC)<1e9;
   float tn,tf;int ax;
-  if(boxHit(lo,ld,vec3(-px-BAND,-DEP,-pz-BAND),vec3(px+BAND,FR,pz+BAND),tn,tf,ax)&&tn>0.&&tn<h.t){
+  if(uShape>.5){float tp;vec2 mp;if(ld.y<0.&&plateHit(lo,ld,h.t,tp,mp)){h.t=tp;h.id=2;h.p=ro+rd*tp;h.n=uBN;h.m=mp;}}
+  else if(boxHit(lo,ld,vec3(-px-BAND,-DEP,-pz-BAND),vec3(px+BAND,FR,pz+BAND),tn,tf,ax)&&tn>0.&&tn<h.t){
     vec3 q=lo+ld*tn;
     bool front=(ax==1&&ld.y<0.);
     if(front&&abs(q.x)<px&&abs(q.z)<pz){
@@ -395,7 +488,8 @@ bool scene(vec3 ro,vec3 rd,float tgr,out Hit h){
       h.t=tn;h.id=3;h.p=ro+rd*tn;h.a=1.;vec3 ln=vec3(0);if(ax==0)ln.x=-sign(ld.x);else if(ax==1)ln.y=-sign(ld.y);else ln.z=-sign(ld.z);
       h.n=fromLd(ln);h.m=vec2(0.,0.);}
   }
-  for(int i=0;i<NCAP;i++){if(uPost.x>0.&&uPost.y<.5&&(i>12||(i>1&&i<5)))continue;if(uFlags.y<.5&&i>4&&i<13)continue;vec3 a,b;float r;capDef(i,a,b,r);t=capsule(lo,ld,a,b,r);
+  {float tbb;vec3 nbb;if(backHit(lo,ld,h.t,tbb,nbb)&&tbb<h.t){h.t=tbb;h.id=3;h.p=ro+rd*tbb;h.n=fromLd(nbb);h.a=5.;}}
+  for(int i=0;i<NCAP;i++){if(uPost.x<0.&&(i<5||i>12))continue;if(uPost.x>0.&&uPost.y<.5&&(i>12||(i>1&&i<5)))continue;if(uFlags.y<.5&&i>4&&i<13)continue;vec3 a,b;float r;capDef(i,a,b,r);t=capsule(lo,ld,a,b,r);
     if(t>0.&&t<h.t){h.t=t;h.id=3;h.p=ro+rd*t;h.n=fromLd(capN(lo+ld*t,a,b));h.a=(i<2||i>12)?2.:(i<9?3.:4.);}}
   // 通路: 格子の床と手すり
   float zd=-pz-.62;float yb=1.18;
@@ -418,9 +512,10 @@ vec3 shadeSurf(Hit h,vec3 rd,float foot,out float rough){
     // 法線マップは地面の座標(x,y,z)に直接当てる
     self=1;}
   else if(h.id==2){vec3 pn;poster(h.m,foot,alb,pn,spec,ao);
-    vec3 tb=uBR,tt=uBN;n=normalize(uBR*pn.x+vec3(0,0,1)*pn.y+uBN*pn.z);n=normalize(vec3(n));self=2;gloss=.02;}
-  else if(h.id==3){vec3 lp=toL(h.p);int kind=h.a>3.5?4:(h.a>2.5?3:(h.a>1.5?2:1));alb=steelAlb(lp,h.a>.5&&h.a<1.5?1:kind,h.p,n);spec=.06;gloss=.25;if(uFlags.z>.5&&h.a>1.5&&h.a<2.5){spec=.02;gloss=.05;}self=3;}
-  else if(h.id==4){vec3 c=vec3(.19,.145,.10);c*=.7+.6*fbm3(vec2(h.p.z*1.3,atan(h.n.x,h.n.y)*4.));alb=c;spec=.02;gloss=.05;self=4;}
+    vec3 tb=uBR,tt=uBN;n=normalize(uBR*pn.x+vec3(0,0,1)*pn.y+uBN*pn.z);n=normalize(vec3(n));self=2;gloss=uPG.y>=0.?uPG.y:.02;if(uPG.x>=0.)spec=uPG.x;}
+  else if(h.id==3){vec3 lp=toL(h.p);int kind=h.a>4.5?5:(h.a>3.5?4:(h.a>2.5?3:(h.a>1.5?2:1)));alb=steelAlb(lp,h.a>.5&&h.a<1.5?1:kind,h.p,n);spec=.06;gloss=.25;
+    if(uFin>.5&&h.a>.5&&h.a<1.5&&lp.y>.05){float e=.004;float h0=dentH(lp.xz),hx=dentH(lp.xz+vec2(e,0.)),hz=dentH(lp.xz+vec2(0.,e));n=normalize(n-fromLd(vec3((hx-h0)/e,0.,(hz-h0)/e))*1.6);}if(uFlags.z>.5&&h.a>1.5&&h.a<2.5){spec=.02;gloss=.05;}self=3;}
+  else if(h.id==4){vec3 c=vec3(.050,.040,.032);c*=.7+.6*fbm3(vec2(h.p.z*1.3,atan(h.n.x,h.n.y)*4.));alb=c;spec=.02;gloss=.05;self=4;}   // 電柱は空に黒く浮かぶ影絵
   else if(h.id==8){alb=vegAlb(h.p,h.m,int(h.a));n=normalize(h.n+.45*vec3(gn(h.p.xy*17.+h.p.z*9.),gn(h.p.yx*19.+h.p.z*7.),.0));spec=.02;gloss=.04;self=8;
     float hz=clamp(h.p.z/(h.a<.5?.45:.5),0.,1.);ao=mix(h.a<.5?.18:.5,1.,hz);}
   else if(h.id==7){return vec3(.012,.012,.014);}
@@ -430,17 +525,18 @@ vec3 shadeSurf(Hit h,vec3 rd,float foot,out float rough){
   if(self==2||self==3){vec3 lq=toL(h.p);
     float d0=lq.x*cos(uSh0.x)+lq.z*sin(uSh0.x)-uSh0.y;float wl=smoothstep(.16,.02,abs(d0))+smoothstep(.16,.02,abs(d0-uSh0.z));
     float d1=lq.x*cos(uSh1.x)+lq.z*sin(uSh1.x)-uSh1.y;float cl=smoothstep(-uSh1.z,uSh1.z,d1);
-    sv*=(1.-uSh0.w*wl)*(1.-uSh1.w*cl);}
+    float pmk=h.id==2?photoMaskM(h.m):0.;sv*=(1.-uSh0.w*wl*(1.-.7*pmk))*(1.-uSh1.w*cl*(1.-.7*pmk));}   // 動く影は写真の上では薄く
   vec3 sk=skyLight(h.p,n,self,3.)*1.0;
   vec3 L=alb*(sv+sk*ao);
   // 反射
-  vec3 r=reflect(rd,n);float fr=spec+(1.-spec)*pow(1.-max(dot(n,-rd),0.),5.)*(h.id==1?.55:.5);
-  if(h.id==2)fr*=.2;
+  vec3 r=reflect(rd,n);float fr=spec+(1.-spec)*pow(1.-clamp(dot(n,-rd),0.,1.),5.)*(h.id==1?.55:.5);
+  if(h.id==2)fr*=uPG.x>=0.?uPG.x*3.:.2;
   vec3 hv=normalize(uSun-rd);float ndh=max(dot(n,hv),0.);float sp=exp2(mix(4.,10.,1.-gloss*2.));
   float vis=sv.x>0.?1.:0.;
   L+=uSunCol*sv.x/max(uSunCol.x,1e-3)*0.+uSunCol*(vis>.5?1.:0.)*pow(ndh,sp)*gloss*(h.id==2?.35:1.)*(sp+8.)/(8.*PI)*.08*cloudMask(h.p,uSun)*min(1.,sv.x/max(.001,uSunCol.x)*2.);
   vec3 rs=env(normalize(r+(rnd()-.5)*vec3(.2,.2,.1)*(1.-gloss*4.)),3.);
   if(h.id==3||h.id==1)L+=fr*rs*(h.id==3?.6:1.);else if(h.id==2)L+=fr*rs*.5;
+  if(h.id==2&&uEmitK>0.){vec3 em=textureLod(tEmit,h.m/uBS,0.).rgb;L+=lin(em)*uEmitK;}
   rough=gloss;return L;}
 
 void main(){
@@ -556,7 +652,7 @@ void main(){
   async function bakePoster(P) {
     const PX = 341, W = Math.round(P.w * PX), H = Math.round(P.h * PX);
     const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-    g.fillStyle = P.bg || "#efe4cb"; g.fillRect(0, 0, W, H);
+    if (!P.transparent) { g.fillStyle = P.bg || "#efe4cb"; g.fillRect(0, 0, W, H); }
     const m = (v) => v * PX;
     if (P.draw) await P.draw(g, PX, W, H);
     if (P.photo) {
@@ -581,6 +677,40 @@ void main(){
     return c;
   }
 
+  // 光る部分の絵(電球など)。黒い所は光らない。P.emit(g, PX, W, H) で描く
+  async function bakeEmit(P) {
+    const PX = 341, W = Math.round(P.w * PX), H = Math.round(P.h * PX);
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    if (P.emit) await P.emit(g, PX, W, H);
+    return c;
+  }
+  // 空の HDRI は 1 回だけ読んで(半精度で持つ)、同じ空を使う板どうしで共有する
+  const hdrCache = {};
+  function getHdr(url) {
+    return hdrCache[url] || (hdrCache[url] = (async () => {
+      const hdr = parseHDR(await (await fetch(url)).arrayBuffer());
+      let best = 0, bi = 0; const lum = (i) => hdr.data[i * 4] * 0.3 + hdr.data[i * 4 + 1] * 0.59 + hdr.data[i * 4 + 2] * 0.11;
+      for (let i = 0; i < hdr.W * hdr.H; i++) { const l = lum(i); if (l > best) { best = l; bi = i; } }
+      let sx = 0, sy = 0, sw = 0; const bx = bi % hdr.W, by = (bi / hdr.W) | 0;
+      for (let dy = -40; dy <= 40; dy++) for (let dx = -40; dx <= 40; dx++) { const x = (bx + dx + hdr.W) % hdr.W, y = Math.min(hdr.H - 1, Math.max(0, by + dy)), l = lum(y * hdr.W + x); if (l > best * 0.3) { sx += (bx + dx) * l; sy += y * l; sw += l; } }
+      // 空が見えない板(alpha)用の小さい版(1/4)。光だけに使うので十分
+      const sW = hdr.W >> 2, sH = hdr.H >> 2, sm = new Float32Array(sW * sH * 4);
+      for (let y = 0; y < sH; y++) for (let x = 0; x < sW; x++) for (let c = 0; c < 4; c++) { let a = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) a += hdr.data[(((y << 2) + j) * hdr.W + (x << 2) + i) * 4 + c]; sm[(y * sW + x) * 4 + c] = a / 16; }
+      return { W: hdr.W, H: hdr.H, half: toHalf(hdr.data), sW, sH, sHalf: toHalf(sm), su: ((sx / sw) / hdr.W + 1) % 1, sunEl: (0.5 - (sy / sw) / hdr.H) * Math.PI };
+    })());
+  }
+  // 空: 光用の全天の小さい版(env)と、映る範囲の高解像度タイル(最大 2つ)を .json の目録から読む(scripts/prep/hdr-tiles.mjs)
+  const skyCache = {};
+  function getSky(url) {
+    return skyCache[url] || (skyCache[url] = (async () => {
+      const man = await (await fetch(url)).json();
+      const env = parseHDR(await (await fetch(man.env)).arrayBuffer());
+      const tiles = [];
+      for (const t of man.tiles.slice(0, 3)) { const h = parseHDR(await (await fetch(t.file)).arrayBuffer()); tiles.push({ ...t, W: h.W, H: h.H, half: toHalf(h.data) }); }
+      return { man, env: { W: env.W, H: env.H, half: toHalf(env.data) }, tiles, su: man.su, sunEl: man.sunElDeg * Math.PI / 180 };
+    })());
+  }
   async function create(cv, opt) {
     const [W, H] = opt.res || [1920, 1080], spp = opt.spp || 32, BATCH = opt.batch || 4, seed = opt.seed;
     if (!Number.isInteger(seed)) throw new Error("roadscene: seed は整数の定数で渡す");
@@ -621,19 +751,26 @@ void main(){
     const [tD0, tN0, tD1, tN1, tD2, tN2, tAs, tAsN] = imgs.map((im) => mktex(gl.REPEAT, texImg(im)));
 
     /* 空: HDRI。太陽の位置を探して、明るすぎる所は切る(太陽は別に足す) */
-    const hdr = parseHDR(await (await fetch(opt.sky.hdr)).arrayBuffer());
-    let best = 0, bi = 0; const lum = (i) => hdr.data[i * 4] * 0.3 + hdr.data[i * 4 + 1] * 0.59 + hdr.data[i * 4 + 2] * 0.11;
-    for (let i = 0; i < hdr.W * hdr.H; i++) { const l = lum(i); if (l > best) { best = l; bi = i; } }
-    let sx = 0, sy = 0, sw = 0; const bx = bi % hdr.W, by = (bi / hdr.W) | 0;
-    for (let dy = -40; dy <= 40; dy++) for (let dx = -40; dx <= 40; dx++) { const x = (bx + dx + hdr.W) % hdr.W, y = Math.min(hdr.H - 1, Math.max(0, by + dy)), l = lum(y * hdr.W + x); if (l > best * 0.3) { sx += (bx + dx) * l; sy += y * l; sw += l; } }
-    const su = ((sx / sw) / hdr.W + 1) % 1, sv = (sy / sw) / hdr.H, sunEl = (0.5 - sv) * Math.PI;
+    const manifest = /\.json$/.test(opt.sky.hdr);
+    const hdr = manifest ? await getSky(opt.sky.hdr) : await getHdr(opt.sky.hdr);
+    const su = hdr.su, sunEl = hdr.sunEl;
     const skyMax = opt.sky.max ?? 6;
-    const tSky = mktex(gl.REPEAT, () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, hdr.W, hdr.H, 0, gl.RGBA, gl.HALF_FLOAT, toHalf(hdr.data)); });
+    const useSmall = !manifest && !!opt.sky.small, skyW = manifest ? hdr.env.W : useSmall ? hdr.sW : hdr.W, skyH = manifest ? hdr.env.H : useSmall ? hdr.sH : hdr.H, skyD = manifest ? hdr.env.half : useSmall ? hdr.sHalf : hdr.half;
+    const tSky = mktex(gl.REPEAT, () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, skyW, skyH, 0, gl.RGBA, gl.HALF_FLOAT, skyD); });
     gl.bindTexture(gl.TEXTURE_2D, tSky); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // 高解像度タイル(空が見える板だけ。光だけの板(alpha)は env で足りる)
+    const tileTex = [], crops = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    if (manifest && !opt.alpha) hdr.tiles.forEach((t, i) => {
+      tileTex[i] = mktex(gl.CLAMP_TO_EDGE, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, t.W, t.H, 0, gl.RGBA, gl.HALF_FLOAT, t.half), false);
+      crops[i] = [t.u0, t.v0, t.du, t.dv];
+    });
+    const dummy = mktex(gl.CLAMP_TO_EDGE, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(4)), false);
 
     /* ポスター */
     const P = opt.poster, pc = await bakePoster(P);
     const tPost = mktex(gl.CLAMP_TO_EDGE, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pc));
+    const ec = P.emit ? await bakeEmit(P) : (() => { const c = document.createElement("canvas"); c.width = c.height = 1; c.getContext("2d").fillRect(0, 0, 1, 1); return c; })();
+    const tEmit = mktex(gl.CLAMP_TO_EDGE, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ec), !!P.emit);
 
     const tHdr = mktex(gl.CLAMP_TO_EDGE, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null));
     const fbH = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbH);
@@ -648,10 +785,13 @@ void main(){
       cloud: 0.012, cloudAmt: 0.5, exposure: 0.62, grain: 0.03, halo: 0.12, vignette: 1, saturation: 0.84, contrast: 1.04, balance: [1.02, 1, 0.97],
       wear: 1, fade: 0.3, dust: 1, asphaltTile: 2.6, road: [3.75, 1.8, 1.0, 1.0], paper: [0.90, 0.89, 0.84],
       sh0: [0, 0, 1, 0], sh1: [0, 0, 1, 0], age: 1, flags: [1, 1, 0, 1], poster: [1, 1, 0.3, 1], pole: [-7, 38, 46, 3], wire: [9.2, 0.9, 0.012],
+      frameCol: [-1, -1, -1], postCol: [-1, -1, -1], postY: -0.62, postTop: 0, emitK: 0, pg: [-1, -1],
     };
-    const sunDir = (az) => { const a = az * Math.PI / 180, c = Math.cos(sunEl); return [Math.sin(a) * c, Math.cos(a) * c, Math.sin(sunEl)]; };
+    const sunDir = (az, el) => { const a = az * Math.PI / 180, e = el == null ? sunEl : el * Math.PI / 180, c = Math.cos(e); return [Math.sin(a) * c, Math.cos(a) * c, Math.sin(e)]; };
     const rr = ((seed >>> 0) % 997) / 7;
     const PR = [0, 1].map((i) => (P.protect && P.protect[i]) || [0, 0, 0, 0]);
+    const sm = (P.seams || []).slice(0, 11), SM = [0, 1, 2].map((k) => [0, 1, 2, 3].map((j) => (k * 4 + j - (k > 0 ? 0 : 0) < sm.length ? sm[k * 4 + j] : 99)));
+    SM[0] = [0, 1, 2, 3].map((j) => (j < sm.length ? sm[j] : 99)); SM[1] = [0, 1, 2, 3].map((j) => (4 + j < sm.length ? sm[4 + j] : 99)); SM[2] = [0, 1, 2, 3].map((j) => (8 + j < sm.length ? sm[8 + j] : 99));
 
     function draw(state = {}) {
       const s = { ...base, ...(opt.look || {}), ...state }, t = s.time;
@@ -661,13 +801,14 @@ void main(){
       const az = s.sunAz, skyYaw = su - (az / 360) + s.skyDeg / 360;
       gl.useProgram(trace.p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbH); gl.viewport(0, 0, W, H);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      [tSky, tPost, tD0, tN0, tD1, tN1, tD2, tN2, tAs, tAsN].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); });
+      [tSky, tPost, tD0, tN0, tD1, tN1, tD2, tN2, tAs, tAsN, tEmit, tileTex[0] || dummy, tileTex[1] || dummy, tileTex[2] || dummy].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); });
       const bnv = norm([B.normal[0], B.normal[1], 0]), rgt = [-bnv[1], bnv[0], 0]; // 板の右 = 上 × 法線
-      trace.set({ tSky: 0, tPost: 1, tD0: 2, tN0: 3, tD1: 4, tN1: 5, tD2: 6, tN2: 7, tAs: 8, tAsN: 9,
+      trace.set({ tSky: 0, tPost: 1, tD0: 2, tN0: 3, tD1: 4, tN1: 5, tD2: 6, tN2: 7, tAs: 8, tAsN: 9, tEmit: 10, tSkyA: 11, tSkyB: 12, tSkyC: 13,
+        uCropA: crops[0], uCropB: crops[1], uCropC: crops[2], uFrameCol: s.frameCol, uPostCol: s.postCol, uShape: opt.shape ? 1 : 0, uPostY: s.postY, uPostTop: s.postTop, uEmitK: s.emitK, uPG: s.pg,
         uRes: [W, H], uSpp: spp, uSeedI: sd, uCam: s.cam, uMove: s.move, uTarget: s.target, uFov: s.fov, uFocus: focus, uAperture: s.aperture, uRoll: s.roll, uTime: t,
-        uSun: sunDir(az), uSunCol: s.sunColor, uBounce: s.bounce, uHaze: s.haze, uSunSize: s.sunSize, uSkyYaw: skyYaw, uSkyGain: s.skyGain, uSkyView: s.skyView, uSkyMax: skyMax, uCloud: s.cloud, uCloudAmt: s.cloudAmt,
+        uSun: sunDir(az, s.sunEl), uSunCol: s.sunColor, uBounce: s.bounce, uHaze: s.haze, uSunSize: s.sunSize, uSkyYaw: skyYaw, uSkyGain: s.skyGain, uSkyView: s.skyView, uSkyMax: skyMax, uCloud: s.cloud, uCloudAmt: s.cloudAmt,
         uBC: B.center, uBN: bnv, uBR: rgt, uBS: [P.w, P.h], uSeed: [rr, rr * 0.37],
-        uBandU: s.band || 0, uPost: s.post || [0, 1, 0], uAlpha: opt.alpha ? 1 : 0, uShadowK: s.shadowK ?? 0.7, uWear: s.wear * s.age, uFade: s.fade * s.age, uFlags: s.flags, uSh0: s.sh0, uSh1: s.sh1, uPR0: PR[0], uPR1: PR[1], uDust: s.dust, uAsTile: s.asphaltTile, uTexM: 512 / 3.0, uPaper: s.paper, uP: [s.poster[0], s.poster[1], s.poster[2], s.poster[3] * s.age], uRoad: s.road, uPole: s.pole, uWire: [s.wire[0], s.wire[1], s.wire[2]] });
+        uBandU: s.band || 0, uFin: opt.finish ? 1 : 0, uBack: opt.back ? 1 : 0, uPost: s.post || [0, 1, 0], uAlpha: opt.alpha ? 1 : 0, uShadowK: s.shadowK ?? 0.7, uWear: s.wear * s.age, uFade: s.fade * s.age, uFlags: s.flags, uSh0: s.sh0, uSh1: s.sh1, uPH: P.photoRect || [0, 0, 0, 0], uPR0: PR[0], uPR1: PR[1], uSm0: SM[0], uSm1: SM[1], uSm2: SM[2], uDust: s.dust, uAsTile: s.asphaltTile, uTexM: 512 / 3.0, uPaper: s.paper, uP: [s.poster[0], s.poster[1], s.poster[2], s.poster[3] * s.age], uRoad: s.road, uPole: s.pole, uWire: [s.wire[0], s.wire[1], s.wire[2]] });
       for (let i = 0; i < spp; i += BATCH) { trace.set({ uFrom: i, uCount: Math.min(BATCH, spp - i) }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
       gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tHdr); gl.generateMipmap(gl.TEXTURE_2D);
       gl.useProgram(post.p);
@@ -675,7 +816,7 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // 描き終わるまで待つ
     }
-    return { draw, sunElevationDeg: sunEl * 180 / Math.PI };
+    return { draw, sunElevationDeg: sunEl * 180 / Math.PI, su: su * 360 };
   }
 
   /* 走る車の揺れ(秒 → m と ラジアン)。seed が同じなら同じ揺れ */
