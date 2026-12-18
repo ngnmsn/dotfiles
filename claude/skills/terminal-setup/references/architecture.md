@@ -22,7 +22,7 @@ Ghostty を直接開いたウィンドウと quick terminal では herdr を通�
 | `.config/ghostty/config.ghostty` | `~/.config/ghostty/`（ディレクトリごと） | テーマ・フォント・透過・カーソル・キー | Ghostty で `cmd+shift+,`。`macos-titlebar-style` は新しいウィンドウから |
 | `.config/ghostty/shaders/cursor_trail.glsl` | 同上 | カーソルの残像（先頭の `DURATION`・`OPACITY`・`MIN_JUMP` で調整） | `cmd+shift+,` |
 | `.config/herdr/config.toml` | `~/.config/herdr/config.toml` | herdr のテーマ・キー・シェル | `herdr server reload-config`（`prefix+shift+r`）。コメントに「要サーバー再起動」とあるものは再起動 |
-| `.config/fish/config.fish` | `~/.config/fish/`（ディレクトリごと） | abbr・PATH・環境変数・各ツールの初期化 | 新しいペインを開くか `sfish` |
+| `.config/fish/config.fish` | `~/.config/fish/`（ディレクトリごと） | abbr・PATH・環境変数・各ツールの初期化 | 新しいペインを開くか `sofish` |
 | `.config/fish/fish_plugins` | 同上 | fisher で入れるプラグインの一覧（今は fzf.fish だけ） | `fisher update` |
 | `.config/fish/conf.d/fish_frozen_*.fish` | 同上 | fish 4.3 の移行で作られた配色・キー設定（ANSI 名なのでテーマに追従） | 新しいペイン |
 | `.config/starship.toml` | `~/.config/starship.toml` | プロンプト | 次のプロンプトから即時 |

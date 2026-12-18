@@ -20,8 +20,8 @@ abbr -a g git
 abbr -a cdd "cd ~/Documents/develop"
 abbr -a vi "nvim"
 abbr -a vifish "nvim ~/.config/fish/config.fish"
-abbr -a sfish "source ~/.config/fish/config.fish"
-abbr -a bud "brew update && brew upgrade -y && brew upgrade --cask --greedy -y && brew cleanup --prune=all"
+abbr -a sofish "source ~/.config/fish/config.fish"
+abbr -a bu "brew update && brew upgrade -y && brew upgrade --cask --greedy -y && brew cleanup --prune=all"
 
 # Path (fish_add_path は重複を追加しないので再読込しても PATH が膨らまない)
 /opt/homebrew/bin/brew shellenv fish | source
