@@ -10,6 +10,24 @@
 - **パブリックドメインの写真**(道・荒野の遠景): 米国議会図書館 Highsmith Archive(Wikimedia Commons の `{{PD-Highsmith}}`)。LOC 本体のページは自動アクセスで開けないことがある。**権利の最終確認は人がブラウザで 1 度見る**(出典欄の "No known restrictions on publication")。Commons の表記だけで進めたときは、CREDITS に「LOC の原ページは未確認」と書く
 - Unsplash 由来の人物写真(テスト用)は、Commons で CC0 のものを**プロジェクトの外**で使う。コミットしない
 
+## 全編 3D(`three-world.md`)で使った素材
+| 素材 | 元 | 権利 |
+|---|---|---|
+| 昼の空 `nowhere_road.jpg`・`nowhere_road_2k.hdr` | Poly Haven「Nowhere Road」 https://polyhaven.com/a/nowhere_road | CC0 |
+| 夕方の空 `goegap_road.jpg`・`goegap_road_2k.hdr` | Poly Haven「Goegap Road」 https://polyhaven.com/a/goegap_road | CC0 |
+| 夜の空 `rogland_clear_night.jpg`・`rogland_clear_night_2k.hdr` | Poly Haven「Rogland Clear Night」 https://polyhaven.com/a/rogland_clear_night | CC0 |
+| 路面 `asphalt_02`・路肩 `sandy_gravel_02`・地面 `gravelly_sand`(各 `_diff_2k.jpg` `_nor_gl_2k.jpg` `_arm_2k.jpg`) | Poly Haven の同名のテクスチャ | CC0 |
+| `lib/three/`(Three.js 0.187.0) | MIT。`LICENSE` を一緒に置く | MIT |
+| 文字 | Noto Sans JP(HyperFrames に入っている物) | OFL |
+| 車・看板・標識・柵・電柱・茂み | 素材なし(コードで作った形) | — |
+
+置き場所: `assets/sky/<名前>.jpg`・`assets/sky/<名前>_2k.hdr`・`assets/tex/<名前>_diff_2k.jpg` など。空の jpg と hdr を取り直す URL:
+- `https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/<名前>.jpg`
+- `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/<名前>_2k.hdr`
+- テクスチャは `https://api.polyhaven.com/files/<名前>` の JSON から `diff` `nor_gl` `arm` の 2k jpg の URL を得る
+
+**Three.js 0.187.0(MIT)の入手**: npm の `three@0.187.0`(`npm pack three@0.187.0` で取り出せる)。試作の `lib/three/` は `three.module.js`・`three.core.js`・`LICENSE` と、使う addon だけ(`addons/loaders/HDRLoader.js`)。取り出し元(`three@0.187.0` の npm パッケージ。試作の物と md5 が一致することを確かめた): `package/build/three.module.js` → `lib/three/three.module.js` / `package/build/three.core.js` → `lib/three/three.core.js` / `package/examples/jsm/loaders/HDRLoader.js` → `lib/three/addons/loaders/HDRLoader.js` / `package/LICENSE` → `lib/three/LICENSE`。手順: スクラッチ(プロジェクトの外の新しい空のフォルダ)で `npm pack three@0.187.0` → `tar xzf three-0.187.0.tgz` → 上の 4つをコピー。コピーして置き、import map でローカルの `lib/three/` を指す(CDN は使わない)。サイズの大きい素材(試作では HDRI・テクスチャで 181MB)はスキルに入れない。
+
 ## 準備(縮小・タイル化)
 | 素材 | 準備 |
 |---|---|
