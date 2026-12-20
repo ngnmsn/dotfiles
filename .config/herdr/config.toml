@@ -12,9 +12,15 @@ panel_bg = "reset"
 [terminal]
 default_shell = "/opt/homebrew/bin/fish"
 
-# バックグラウンドのエージェント通知を macOS に出す
+# バックグラウンドのエージェントの「終わった」「入力待ち」を macOS の通知センターに出す
+# （terminal-notifier を使う。無いと osascript 経由になりスクリプトエディタ名義で出る）
 [ui.toast]
 delivery = "system"
+delay_seconds = 3   # 3秒同じ状態が続いたときだけ通知（一瞬止まっただけでは鳴らさない）
+
+# 通知と一緒に音も鳴らす（標準の音。標準でも有効だが明示しておく）
+[ui.sound]
+enabled = true
 
 # サイドバーの spaces / agent の各項目の間に1行空ける（標準は 0 で詰まって見える）
 [ui.sidebar.spaces]

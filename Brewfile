@@ -4,6 +4,7 @@ tap "hashicorp/tap"
 brew "fish"
 brew "fisher"
 brew "herdr"
+brew "terminal-notifier"
 brew "starship"
 cask "ghostty"
 
